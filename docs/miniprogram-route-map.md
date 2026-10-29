@@ -56,7 +56,7 @@ DELETE /families/{fid}/plugins/memory/memories/{mid}/comments/{cid}   删留言
 
 | 项 | 值 |
 |---|---|
-| 小程序 AppID | `wx0619d005f568430c` |
+| 小程序 AppID | `wx9e272cd4e3413966` |
 | AppSecret | 放 `backend/.env` / 线上 `/etc/wo/app.env`（已 gitignore） |
 | 域名 | `wo.chunyi-work.online`（已备案，指向后端服务器，**尚未配 HTTPS**） |
 | 主体 | **个人** → 无 `getPhoneNumber` 权限，一键取手机号不可用 |
@@ -406,7 +406,7 @@ services/memory.js   回忆插件接口
 
 | # | 决策 | 结论 |
 |---|---|---|
-| 1 | 微信侧资质 | ✅ AppID/Secret 已提供；**个人主体** → 无 `getPhoneNumber`；域名已备案 |
+| 1 | 微信侧资质 | ✅ 正式 AppID `wx9e272cd4e3413966`（早先用测试号，已换）；**Secret 须在正式号后台重新生成**并同步到 `/etc/wo/app.env`；**个人主体** → 无 `getPhoneNumber`；域名已备案 |
 | 2 | 未绑定 openid 时的首登策略 | ✅ **A** 手机号 + 密码后绑定 |
 | 3 | 微信用户是否必须设密码 | ✅ 策略 A 下必然有密码，`resolve_user_id` **不改**（见 §4.1） |
 | 4 | 小程序权限范围 | ⏳ 待定 —— 影响 P3 之后是否接 invitations / members 路由 |

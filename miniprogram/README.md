@@ -187,14 +187,18 @@ uploadFile 白名单、弱网中断。**回退是无感的，代价只是慢**�
 
 ## 开发前准备
 
-1. 用微信开发者工具**导入项目**，目录选 `miniprogram/`，AppID 填 `wx0619d005f568430c`
+1. 用微信开发者工具**导入项目**，目录选 `miniprogram/`，AppID 填 `wx9e272cd4e3413966`
    （已在 `project.config.json` 里，导入时会自动带出）。
+
+   ⚠️ 这是**正式小程序**的 AppID，不是测试号。测试号只能编译和真机预览，没有
+   「版本管理」，不能上传、提审、发布、备案 —— 详见下面「测试号 ≠ 正式号」。
 
 2. 后端地址在 `utils/config.js`。生产指向 `https://wo.chunyi-work.online`。
 
-3. **开发期**在开发者工具「详情 → 本地设置」勾选 **不校验合法域名、web-view、
-   TLS 版本以及 HTTPS 证书**（`project.config.json` 的 `setting.urlCheck` 已设为
-   `false`）。这样可以先联调，不必等域名证书配好。
+3. 三类域名白名单已配好，`setting.urlCheck` 保持 **`true`** 即可。只有一种情况
+   需要临时关掉：把 `utils/config.js` 切到 `development` 连本地后端（http +
+   localhost 不在白名单里），此时在「详情 → 本地设置」勾选**不校验合法域名**
+   （即 `urlCheck: false`），联调完记得改回来 —— 别把它传上去。
 
 ## 怎么测试
 
@@ -209,21 +213,21 @@ node --test miniprogram/tests/*.test.js
 ### 1. 开发者工具（最快）
 
 1. 微信开发者工具 → **导入项目**，目录选 `miniprogram/`，AppID 会自动带出
-   `wx0619d005f568430c`。
+   `wx9e272cd4e3413966`。
 2. **先用你的微信扫码登录开发者工具** —— 这一步不能省，`wx.login()` 只有在
    工具已登录微信账号时才会返回真实 code，否则拿到的 code 服务端识别不了。
-3. 「详情 → 本地设置」勾选**不校验合法域名**（`project.config.json` 的
-   `urlCheck` 已设 `false`）。
-4. 点编译。顶部「编译模式」下拉里已预置 8 个场景（启动引导 / 登录 / 注册 / 首页 /
-   我的 / 回忆时间线 / 回忆详情 / 新建·编辑回忆），可以直接跳到某一页，不必每次
-   都从头走。分包页面的 `familyId` 要自己填（真机上是自动带过来的）。
+3. `urlCheck` 保持 `true`（只有连本地后端才需要临时关掉，见上）。
+4. 点编译。顶部「编译模式」下拉里已预置 **10 个场景**（启动引导 / 登录 / 注册 /
+   首页 / 我的 / 注销账号 / 回忆时间线 / 回忆详情 / 新建回忆 / 编辑回忆），可以
+   直接跳到某一页，不必每次都从头走。分包页面的 `familyId` 要自己填（真机上是
+   自动带过来的）。
 
 ### 2. 真机预览（测真实链路）
 
 开发者工具点**预览**，用微信扫码。因为域名白名单已配好，真机上走的是真实
 校验链路，**不需要**打开调试模式 —— 这样测出来的才是上线后的真实行为。
 
-> `urlCheck: false` 只在开发者工具里生效，真机预览不受影响，始终按白名单校验。
+> 临时关掉 `urlCheck` 只在开发者工具里生效，真机预览不受影响，始终按白名单校验。
 
 ### 测试清单
 
@@ -305,22 +309,62 @@ curl -X POST https://wo.chunyi-work.online/api/v1/auth/wechat/login \
 
 拿到 `40029` 就说明后端确实在用真实 AppID/Secret 调微信，不是 404 也不是假响应。
 
+## 测试号 ≠ 正式号
+
+开发早期用的是**小程序测试号**，它只能编译 + 真机预览：没有「版本管理」，不能
+上传代码、提交审核、发布、备案，也不能绑定微信开放平台。测试号后台那个
+「服务器域名」页面看着一样，但对真机不作数。所以任何「不支持 XXX」都是同一件事
+的表现 —— 上线必须换成正式 AppID。
+
+换号要动 5 处，漏一处就会卡在某个看起来不相关的报错上：
+
+| # | 位置 | 漏了的表现 |
+|---|---|---|
+| 1 | `project.config.json` 的 `appid` | 开发者工具里始终还是旧号 |
+| 2 | 服务器 `/etc/wo/app.env` 的 `WECHAT_APP_ID` / `WECHAT_APP_SECRET`，改完重启 | `40013` / `40125`（AppID 或 Secret 有误） |
+| 3 | 正式号后台重配三类域名白名单 + COS 域名 | 接口全挂，或接口正常但图片全白 |
+| 4 | 清掉测试号留下的 openid（见下） | 打开旧测试号会静默登进正式号的账号 |
+| 5 | 用正式号重新提交备案 | 测试号根本没有备案入口 |
+
+**openid 是按 AppID 隔离的**，换号后旧值永远匹配不上，还会占着 `wechat_openid`
+的唯一约束。换完清掉它们（目前只有测试期绑过的账号）：
+
+```sql
+SELECT id, phone, deleted_at FROM users WHERE wechat_openid IS NOT NULL;  -- 先确认影响面
+UPDATE users SET wechat_openid = NULL, wechat_unionid = NULL WHERE wechat_openid IS NOT NULL;
+```
+
+不清也能跑：A1 查不到会落到绑定页，A2 会用新 openid 覆盖旧值。换号后重测清单
+第 **1 / 2 / 4** 项（首次未绑定 → 手机号密码绑定 → 关掉再开零输入进首页）。
+
+**不需要 unionid。** 它只在小程序绑定了微信开放平台时才下发，而
+`_find_bound_user()` 先用 `openid` 查、`unionid` 只是兜底；`/me/wechat` 的
+`has_unionid` 是诊断字段，小程序端没读它。缺 unionid 的唯一后果是「同一个微信在
+多个小程序 / 公众号之间无法互认」，我们只有一个端，无所谓。
+
 ## 发布前必须完成（缺一项线上就连不上后端）
 
+代码侧（已全部完成）：
+
+- [x] `project.config.json` 的 `appid` 换成**正式号** `wx9e272cd4e3413966`
+- [x] `project.config.json` 的 `setting.urlCheck` 改回 **`true`**
 - [x] 域名 `wo.chunyi-work.online` 配好 **受信任 CA 的 HTTPS 证书**
       （已用 Let's Encrypt 签发，配置见 `backend/deploy/nginx/`）
-- [x] 微信公众平台 → 开发 → 开发管理 → 开发设置，把域名加进三类白名单：
+
+换号后**必须在新号上重做**的三项（测试号后台配的不通用，见「测试号 ≠ 正式号」）：
+
+- [ ] 微信公众平台（**正式号**）→ 开发 → 开发管理 → 开发设置，把域名加进三类白名单：
       **request 合法域名**、**uploadFile 合法域名**、**downloadFile 合法域名**
-- [x] **`downloadFile 合法域名` 还要额外加 COS 域名**
+- [ ] **`downloadFile 合法域名` 还要额外加 COS 域名**
       `https://wo-app-1258101097.cos.ap-shanghai.myqcloud.com`
       （不加的话接口正常但图片全白，见上面「图片为什么必须走直链」）
-- [x] **同一个 COS 域名再加进 `uploadFile 合法域名`**
+- [ ] **同一个 COS 域名再加进 `uploadFile 合法域名`**
       （直传用；没加不会失败，只会悄悄回退到后端中转 —— 慢，但不报错）
-- [x] `project.config.json` 的 `setting.urlCheck` 改回 **`true`**
-- [x] 后端 `/etc/wo/app.env` 配好 `WECHAT_APP_ID` 与 `WECHAT_APP_SECRET`
+- [ ] 后端 `/etc/wo/app.env` 的 `WECHAT_APP_ID` 与 `WECHAT_APP_SECRET` 换成正式号
+      的，改完重启服务
+- [ ] 清掉测试号留下的 `wechat_openid` / `wechat_unionid`（SQL 见上）
 
-以上 6 项已全部完成。下面这些是**提审前**的合规项，同样一项都不能少，
-但都是微信后台的操作，不在代码里：
+下面这些是**提审前**的合规项，同样一项都不能少，但都是微信后台的操作，不在代码里：
 
 - [ ] **小程序备案**（工信部 ICP 备案，个人主体）：身份证 + 白底核验照 + 人脸核身，
       约 7–20 个工作日
