@@ -25,7 +25,7 @@ from sqlmodel import select
 from app.core.config import settings
 from app.core.database import async_session_maker
 from app.plugins.anniversary.models import Anniversary
-from app.plugins.anniversary.service import next_occurrence
+from app.plugins.anniversary.service import local_today, next_occurrence
 from app.services import notification as notification_service
 
 logger = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ async def check_due_anniversaries(
     Stages notifications + flips `last_notified_event_date`, then commits once so
     the two are atomic (no double-notify if a later pass races the same row).
     """
-    today = today or date.today()
+    today = today or local_today()
     stmt = select(Anniversary).where(Anniversary.notify_enabled.is_(True))
     rows = list((await session.execute(stmt)).scalars().all())
 

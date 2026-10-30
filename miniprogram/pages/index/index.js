@@ -13,7 +13,8 @@ Page({
     message: '正在进入…',
   },
 
-  async onLoad() {
+  async onLoad(query) {
+    require('../../utils/reminder-link').remember(query);
     if (app.getToken()) {
       try {
         await app.refresh();

@@ -1,0 +1,11 @@
+@import "../../anniversary.wxss";
+.date-card { width: 100%; margin-bottom: 22rpx; background: #f4e0dd; border: 1rpx solid #ebd0ca; border-radius: 24rpx; overflow: hidden; }
+button.date-main { width: 100%; display: flex; align-items: center; gap: 20rpx; padding: 28rpx 24rpx; }
+.countdown { max-width: 210rpx; font-size: 27rpx; font-weight: 600; color: #914e31; text-align: right; flex-shrink: 0; }
+.chevron { color: #977c6f; font-size: 38rpx; }
+.wechat-note { margin: 0 0 24rpx; padding: 22rpx 24rpx; font-size: 25rpx; line-height: 1.7; color: #736052; background: #f1eade; border-radius: 18rpx; }
+.wechat-reminder { padding: 22rpx 24rpx; border-top: 1rpx solid #e6c9c2; background: rgba(255,250,243,.6); }
+.reminder-label { font-size: 24rpx; color: #736052; }
+.reminder-status { font-size: 25rpx; margin: 8rpx 0 0; color: #654533; line-height: 1.7; }
+button.subscribe-button { width: 100%; min-height: 80rpx; margin-top: 18rpx; padding: 18rpx 22rpx; border-radius: 40rpx; background: #a85d2d; color: white; font-size: 27rpx; line-height: 44rpx; text-align: center; }
+button.cancel-subscription { min-height: 76rpx; margin-top: 10rpx; color: #914e31; font-size: 25rpx; display: flex; align-items: center; }

@@ -27,6 +27,7 @@ from app.api.v1.routes import (
     pets,
     plugins,
     wechat,
+    wechat_subscriptions,
 )
 from app.plugins.registry import registry
 
@@ -49,6 +50,7 @@ api_router.include_router(devices.router)
 api_router.include_router(app_release.router)
 api_router.include_router(ai_config.router)
 api_router.include_router(wechat.router)
+api_router.include_router(wechat_subscriptions.router)
 
 # Per-plugin routes (each registered via its own __init__.py).
 for _reg in registry.list_registrations():

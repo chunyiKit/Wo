@@ -47,6 +47,8 @@ Page({
     if (this._loaded) this.load({ first: false });
   },
 
+  onHide() { require('../../utils/reminder-link').cancelOpening(); },
+
   async onPullDownRefresh() {
     await this.load({ first: false });
     wx.stopPullDownRefresh();
@@ -56,6 +58,7 @@ Page({
    * @param {object} o  first=true 时显示首屏 loading；false 为静默刷新。
    */
   async load(o) {
+    if (require('../../utils/reminder-link').isOpening()) return;
     const first = !!(o && o.first);
     if (first) this.setData({ loading: true, error: '' });
 
@@ -86,6 +89,7 @@ Page({
         cards: cards,
       });
       this._loaded = true;
+      await require('../../utils/reminder-link').openPending();
 
       // 不 await：首屏文字不该等图片。失败也只是少一张封面，文字照常可读。
       this.loadCovers(cards, familyId);

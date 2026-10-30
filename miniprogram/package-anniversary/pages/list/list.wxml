@@ -1,0 +1,17 @@
+<view class="anniversary-page">
+  <view wx:if="{{loading}}" class="state">正在翻开纪念日…</view>
+  <view wx:elif="{{error}}" class="state"><view>{{error}}</view><button class="primary" bindtap="onRetry">重试</button></view>
+  <block wx:else>
+    <view class="heading"><view class="eyebrow">OUR SPECIAL DAYS</view><view class="title">把重要的日子，放在心上</view><view class="subtitle">全家共享 · 与 Wo App 同步</view></view>
+    <button wx:if="{{refreshError}}" class="refresh-error" bindtap="onRetry">{{refreshError}}</button>
+    <view wx:if="{{items.length}}" class="wechat-note">微信一次授权只发送一条提醒，每位成员需分别订阅。收到后，下次周年需重新订阅。</view>
+    <button wx:if="{{subscriptionError}}" class="refresh-error" bindtap="onRetry">{{subscriptionError}}</button>
+    <view wx:if="{{subscriptionReason && items.length}}" class="wechat-note">{{subscriptionReason}}</view>
+    <view wx:if="{{!items.length}}" class="empty"><view class="empty-mark">💞</view><view class="empty-title">还没有纪念日</view><view class="subtitle"><view>记下结婚日、相识日、宝宝生日……</view><view>首页卡片会自动提醒下一个。</view></view><button class="primary" bindtap="onCreate">添加第一个纪念日</button></view>
+    <view wx:for="{{items}}" wx:key="id" class="date-card">
+      <button class="date-main" data-id="{{item.id}}" bindtap="onEdit"><text class="date-emoji">{{item.emoji}}</text><view class="date-copy"><view class="date-name">{{item.name}}</view><view class="date-label">{{item.dateLabel}}</view></view><view class="countdown">{{item.countdown}}</view><text class="chevron">›</text></button>
+      <view wx:if="{{item.notify_enabled}}" class="wechat-reminder"><view class="reminder-label">{{item.reminderLabel}} · {{item.occurrence || '本次周年'}}</view><view class="reminder-status">{{item.subscriptionLabel}}</view><button wx:if="{{item.canSubscribe}}" class="subscribe-button" data-id="{{item.id}}" bindtap="onSubscribe" disabled="{{!!subscribingId}}" loading="{{subscribingId === item.id}}">{{item.subscriptionAction}}</button><button wx:if="{{item.canCancel}}" class="cancel-subscription" data-id="{{item.id}}" bindtap="onCancelSubscription" disabled="{{!!subscribingId}}">取消本次微信提醒</button></view>
+    </view>
+    <view wx:if="{{items.length}}" class="footer"><button class="primary" bindtap="onCreate">＋ 添加纪念日</button></view>
+  </block>
+</view>

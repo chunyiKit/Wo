@@ -1,0 +1,22 @@
+<view class="anniversary-page">
+  <view wx:if="{{loading}}" class="state">正在打开纪念日…</view>
+  <view wx:elif="{{error}}" class="state"><view>{{error}}</view><button class="primary" bindtap="onRetry">重试</button></view>
+  <block wx:else>
+    <view class="preview"><text class="date-emoji">{{emoji}}</text><view class="date-copy"><view class="date-name">{{name || '纪念日名字'}}</view><view class="date-label">{{dateLabel}}{{isLunar ? ' · 农历' : ''}}</view></view></view>
+    <view class="form-panel">
+      <view class="field-label">挑一个 emoji</view>
+      <view class="emoji-grid"><button wx:for="{{emojis}}" wx:key="*this" class="emoji-option {{emoji === item ? 'selected' : ''}}" data-emoji="{{item}}" bindtap="onEmojiPick" disabled="{{saving || deleting}}">{{item}}</button></view>
+      <view class="field-heading"><text class="field-label">名字</text><text class="hint">必填 · 最多 32 字</text></view>
+      <input class="name-input" value="{{name}}" maxlength="32" placeholder="比如「我们的结婚纪念日」" bindinput="onNameInput" disabled="{{saving || deleting}}" />
+      <picker mode="date" value="{{date}}" start="1900-01-01" end="2100-12-31" bindchange="onDateChange" disabled="{{saving || deleting}}"><view class="date-picker"><text>日期</text><text>{{dateLabel}}　›</text></view></picker>
+      <view class="switch-row"><view class="switch-copy"><view class="field-label">按农历记</view><view class="hint">选择当年的公历日期，按对应农历周年提醒</view></view><switch checked="{{isLunar}}" bindchange="onLunarChange" color="#a85d2d" disabled="{{saving || deleting}}" /></view>
+      <view class="switch-row"><view class="switch-copy"><view class="field-label">到期提醒</view><view class="hint">保存后可在列表单独订阅你的本次微信提醒</view></view><switch checked="{{notifyEnabled}}" bindchange="onNotifyChange" color="#a85d2d" disabled="{{saving || deleting}}" /></view>
+      <view wx:if="{{notifyEnabled}}" class="reminder-days"><button wx:for="{{reminderDays}}" wx:key="*this" class="day-option {{notifyDaysBefore === item ? 'selected' : ''}}" data-day="{{item}}" bindtap="onReminderPick" disabled="{{saving || deleting}}">{{item === 0 ? '当天' : '提前 ' + item + ' 天'}}</button></view>
+      <view wx:if="{{notifyEnabled}}" class="hint">微信每次授权只通知本人一条；Wo App 沿用全家共享的提醒设置。</view>
+      <view class="field-heading"><text class="field-label">备注</text><text class="hint">选填 · 最多 200 字</text></view>
+      <textarea class="note-input" value="{{note}}" maxlength="200" placeholder="写点想记住的话" bindinput="onNoteInput" disabled="{{saving || deleting}}" auto-height="{{true}}" cursor-spacing="100" />
+    </view>
+    <view wx:if="{{formError}}" class="form-error">{{formError}}</view>
+    <view class="footer"><button class="primary" bindtap="onSave" loading="{{saving}}" disabled="{{saving || deleting}}">{{saving ? '正在保存…' : (editing ? '保存纪念日' : '添加纪念日')}}</button><button wx:if="{{editing}}" class="delete" bindtap="onDelete" loading="{{deleting}}" disabled="{{saving || deleting}}">删除这个纪念日</button></view>
+  </block>
+</view>

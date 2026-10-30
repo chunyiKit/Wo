@@ -17,6 +17,10 @@ const REGISTRY = {
     path: '/package-memory/pages/timeline/timeline',
     stage: 'readwrite',
   },
+  anniversary: {
+    path: '/package-anniversary/pages/list/list',
+    stage: 'readwrite',
+  },
 };
 
 /**

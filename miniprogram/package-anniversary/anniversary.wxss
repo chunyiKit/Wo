@@ -1,0 +1,19 @@
+.anniversary-page { padding: 36rpx 32rpx calc(48rpx + env(safe-area-inset-bottom)); color: #302219; }
+.anniversary-page button { width: auto; max-width: 100%; min-width: 0; margin: 0; padding: 0; display: block; font-size: inherit; font-weight: 400; line-height: inherit; border-radius: 0; background: transparent; color: inherit; text-align: inherit; }
+button::after { border: 0; }
+.anniversary-page button[disabled] { opacity: .5; }
+.heading { margin: 4rpx 0 36rpx; }
+.eyebrow { font-size: 21rpx; letter-spacing: 4rpx; color: #99644a; }
+.title { font-family: 'Songti SC', 'SimSun', serif; font-size: 39rpx; line-height: 1.5; margin: 12rpx 0; }
+.subtitle { font-size: 26rpx; line-height: 1.8; color: #736052; }
+.state, .empty { padding: 100rpx 12rpx; text-align: center; color: #736052; }
+.empty-mark { font-size: 80rpx; margin-bottom: 24rpx; }
+.empty-title { font-size: 34rpx; color: #302219; margin-bottom: 14rpx; }
+button.primary { width: 100%; min-height: 92rpx; padding: 22rpx 28rpx; border-radius: 50rpx; background: #a85d2d; color: #fff; text-align: center; font-size: 30rpx; line-height: 48rpx; }
+.state .primary, .empty .primary { margin-top: 36rpx; }
+button.refresh-error { width: 100%; padding: 20rpx; margin-bottom: 24rpx; border-radius: 16rpx; color: #ad392e; background: #fbece4; font-size: 25rpx; }
+.footer { margin-top: 36rpx; }
+.date-copy { flex: 1; min-width: 0; }
+.date-name { font-size: 31rpx; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.date-label { margin-top: 6rpx; font-size: 24rpx; color: #736052; }
+.date-emoji { font-size: 52rpx; flex-shrink: 0; }
