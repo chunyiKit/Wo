@@ -1,8 +1,9 @@
 """Calendar (家历) business logic — recurrence math, read builder, preview hook."""
 
 from calendar import monthrange
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -11,6 +12,10 @@ from app.models.plugin import InstalledPlugin
 from app.plugins.calendar.models import CalendarItem, CalendarItemRead
 from app.plugins.registry import PluginPreview
 from app.services.membership import MemberInfo, author_avatar_url, historical_member_info
+
+
+def local_today() -> date:
+    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
 
 
 def _clamp_day(year: int, month: int, day: int) -> date:
@@ -50,20 +55,15 @@ def next_occurrence(anchor: date, repeat: str, today: date) -> date:
 
 
 def advance_occurrence(anchor: date, repeat: str, today: date) -> date:
-    """The next occurrence strictly after `today` — used when completing a
-    recurring item so it rolls to the future (not back onto today)."""
+    """Advance the displayed occurrence, including when completed early."""
     nxt = next_occurrence(anchor, repeat, today)
-    if nxt > today:
-        return nxt
-    # nxt == today (or anchor==today): step one full period forward.
+    # 完成当前显示的这次安排，哪怕提前完成，也应推进到下一次。
     if repeat == "daily":
-        return today + timedelta(days=1)
+        return nxt + timedelta(days=1)
     if repeat == "weekly":
-        return today + timedelta(days=7)
+        return nxt + timedelta(days=7)
     if repeat == "monthly":
-        return _add_months(anchor, 1) if anchor.day == today.day else _clamp_day(
-            *_next_month_ym(today), anchor.day
-        )
+        return _clamp_day(*_next_month_ym(nxt), anchor.day)
     return today
 
 
@@ -123,7 +123,7 @@ async def preview_hook(
             emoji="📅",
         )
 
-    today = date.today()
+    today = local_today()
     dated = [r for r in rows if r.event_date is not None]
     if dated:
         nxt = min(dated, key=lambda r: next_occurrence(r.event_date, r.repeat, today))  # type: ignore[arg-type]

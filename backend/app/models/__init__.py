@@ -14,6 +14,7 @@ from app.models.pet import Pet
 from app.models.plugin import InstalledPlugin, Plugin
 from app.models.push_outbox import PushOutbox
 from app.models.user import User
+from app.models.wechat_calendar import WeChatCalendarDelivery, WeChatCalendarSubscription
 from app.models.wechat_chore import WeChatChoreDelivery, WeChatChoreSubscription
 from app.models.wechat_subscription import WeChatSubscription
 
@@ -33,4 +34,6 @@ __all__ = [
     "WeChatSubscription",
     "WeChatChoreSubscription",
     "WeChatChoreDelivery",
+    "WeChatCalendarSubscription",
+    "WeChatCalendarDelivery",
 ]

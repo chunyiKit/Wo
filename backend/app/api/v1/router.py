@@ -16,6 +16,7 @@ from app.api.v1.routes import (
     ai_config,
     app_release,
     auth,
+    calendar_wechat,
     chore_wechat,
     devices,
     families,
@@ -53,6 +54,7 @@ api_router.include_router(ai_config.router)
 api_router.include_router(wechat.router)
 api_router.include_router(wechat_subscriptions.router)
 api_router.include_router(chore_wechat.router)
+api_router.include_router(calendar_wechat.router)
 
 # Per-plugin routes (each registered via its own __init__.py).
 for _reg in registry.list_registrations():

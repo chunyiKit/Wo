@@ -1,0 +1,31 @@
+@import '../../calendar.wxss';
+.heading-row { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; }
+.heading-row > view { min-width: 0; }
+.heading-row .title { font-size: 38rpx; }
+button.add { flex-shrink: 0; padding: 18rpx 23rpx; border-radius: 40rpx; color: #fff; background: #507b72; font-size: 25rpx; }
+.wechat-panel { padding: 25rpx 28rpx; border-radius: 24rpx; background: #e9efea; margin: 26rpx 0 36rpx; }
+.wechat-title { font-size: 28rpx; font-weight: 600; margin-bottom: 8rpx; }
+.subscription-status { margin-top: 12rpx; color: #416c63; font-size: 24rpx; }
+.subscription-actions { display: flex; align-items: center; gap: 24rpx; flex-wrap: wrap; margin-top: 12rpx; }
+button.subscribe { padding: 14rpx 24rpx; border-radius: 38rpx; background: #507b72; color: #fff; font-size: 25rpx; }
+.group-title { display: flex; align-items: center; gap: 12rpx; margin: 32rpx 0 18rpx; font-size: 29rpx; color: #507b72; font-weight: 600; }
+.group-title text { font-size: 22rpx; padding: 0 11rpx; border-radius: 18rpx; background: #e4ece6; }
+.group-title.overdue { color: #b45643; }
+.item-card { padding: 25rpx; margin-bottom: 20rpx; border: 1rpx solid #dfe5de; border-radius: 24rpx; background: #fffdf8; }
+.item-main { display: flex; align-items: center; gap: 16rpx; }
+button.check { width: 48rpx; height: 48rpx; flex-shrink: 0; border: 3rpx solid #b9c8bd; border-radius: 50%; text-align: center; line-height: 42rpx; color: #fff; }
+button.check.checked { background: #507b72; border-color: #507b72; }
+.item-emoji { font-size: 39rpx; flex-shrink: 0; }
+button.item-copy { flex: 1; min-width: 0; }
+.item-title { font-size: 30rpx; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-done .item-title { color: #8f9b94; text-decoration: line-through; }
+.item-time { font-size: 23rpx; color: #72837c; display: flex; gap: 8rpx; align-items: center; flex-wrap: wrap; margin-top: 5rpx; }
+.repeat { border-radius: 8rpx; padding: 1rpx 9rpx; background: #e9efea; color: #507b72; font-size: 20rpx; }
+.assignee { display: flex; align-items: center; flex-wrap: wrap; gap: 9rpx; margin-top: 9rpx; color: #72837c; font-size: 23rpx; }
+.assignee > text { max-width: 260rpx; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+button.edit { padding: 6rpx; font-size: 36rpx; color: #8f9b94; flex-shrink: 0; }
+.note { margin: 20rpx 0 0 64rpx; padding-top: 16rpx; border-top: 1rpx dashed #dfe5de; white-space: pre-wrap; word-break: break-all; font-size: 25rpx; color: #72837c; }
+.item-actions { display: flex; justify-content: flex-end; }
+button.remind { margin-top: 20rpx; padding: 11rpx 22rpx; border-radius: 30rpx; background: #e9efea; color: #416c63; font-size: 24rpx; }
+.pending-note { font-size: 23rpx; color: #a05b38; margin-top: 16rpx; }
+button.done-toggle { width: 100%; margin: 34rpx 0 18rpx; padding: 20rpx 4rpx; color: #72837c; font-size: 27rpx; }

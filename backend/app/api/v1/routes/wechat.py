@@ -37,6 +37,7 @@ from app.core.rate_limit import SlidingWindowRateLimiter, client_ip
 from app.core.response import ApiResponse, ok
 from app.models.auth_session import AuthSession
 from app.models.user import User, UserRead
+from app.models.wechat_calendar import WeChatCalendarSubscription
 from app.models.wechat_chore import WeChatChoreSubscription
 from app.models.wechat_subscription import WeChatSubscription
 from app.services import auth as auth_service
@@ -293,6 +294,11 @@ async def unbind_wechat(
     )
     await session.execute(
         delete(WeChatChoreSubscription).where(WeChatChoreSubscription.user_id == current_user.id)
+    )
+    await session.execute(
+        delete(WeChatCalendarSubscription).where(
+            WeChatCalendarSubscription.user_id == current_user.id
+        )
     )
     # Unbinding should sign the mini program out: its tokens were only ever
     # obtainable through the WeChat identity we just dropped. The app's own

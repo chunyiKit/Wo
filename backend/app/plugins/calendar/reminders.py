@@ -26,8 +26,9 @@ from sqlmodel import select
 from app.core.config import settings
 from app.core.database import async_session_maker
 from app.plugins.calendar.models import CalendarItem
-from app.plugins.calendar.service import next_occurrence
+from app.plugins.calendar.service import local_today, next_occurrence
 from app.services import notification as notification_service
+from app.services.calendar_wechat import stage_due as stage_wechat_due
 
 logger = logging.getLogger(__name__)
 
@@ -63,14 +64,14 @@ async def check_due_calendar_items(
     loop leaves it `None` to sweep the whole DB, while tests pass their own
     family so the count never depends on leftover rows from other families.
     """
-    today = today or date.today()
+    today = today or local_today()
     stmt = select(CalendarItem).where(
         CalendarItem.notify_enabled.is_(True),
         CalendarItem.done.is_(False),
     )
     if family_id is not None:
         stmt = stmt.where(CalendarItem.family_id == family_id)
-    rows = list((await session.execute(stmt)).scalars().all())
+    rows = list((await session.execute(stmt.with_for_update(skip_locked=True))).scalars().all())
 
     notified = 0
     for row in rows:
@@ -96,6 +97,7 @@ async def check_due_calendar_items(
             deeplink=f"wo://family/{row.family_id}/plugins/calendar",
         )
         row.last_notified_occurrence = occ
+        await stage_wechat_due(session, row, today=today)
         session.add(row)
         notified += 1
 
