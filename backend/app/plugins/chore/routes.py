@@ -20,6 +20,7 @@ from app.models.user import User
 from app.plugins.chore.models import Chore, ChoreCreate, ChoreRead, ChoreUpdate
 from app.plugins.chore.service import build_read
 from app.services import notification as notification_service
+from app.services.chore_wechat import stage as stage_wechat
 from app.services.membership import MemberInfo
 from app.services.membership import member_info_map as member_map
 
@@ -76,6 +77,7 @@ async def _notify_newly_assigned(
         icon_emoji=chore.emoji or "🧹",
         deeplink=f"wo://family/{family_id}/plugins/chore",
     )
+    await stage_wechat(session, chore, "chore_assigned")
 
 
 @router.get("/chores", response_model=ApiResponse[list[ChoreRead]])
@@ -260,5 +262,6 @@ async def remind_chore(
         icon_emoji=row.emoji or "🧹",
         deeplink=f"wo://family/{family_id}/plugins/chore",
     )
+    await stage_wechat(session, row, "chore_reminder")
     await session.commit()
     return ok({"reminded": str(row.assigned_to)})

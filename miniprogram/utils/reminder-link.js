@@ -1,4 +1,4 @@
-// 服务通知先经过登录引导；成功进入首页后再校验所属家庭并打开纪念日。
+// 服务通知先经过登录引导，再校验所属家庭并打开对应插件。
 const { request } = require('./request');
 const { snapshot, isCurrent, assertCurrent } = require('./session');
 const { pageUrlFor } = require('./plugin-registry');
@@ -7,8 +7,8 @@ let opening = false;
 let navigationVersion = 0;
 
 function remember(query) {
-  if (query && query.plugin === 'anniversary' && /^[0-9a-f-]{36}$/i.test(query.familyId || '')) {
-    pending = { familyId: query.familyId };
+  if (query && ['anniversary', 'chore'].includes(query.plugin) && /^[0-9a-f-]{36}$/i.test(query.familyId || '')) {
+    pending = { familyId: query.familyId, plugin: query.plugin };
   }
 }
 function isOpening() { return opening; }
@@ -34,11 +34,11 @@ async function openPending(active = () => true) {
     }
     if (!valid() || !app.globalData.family || app.globalData.family.id !== family.id) return;
     await new Promise((resolve, reject) => wx.navigateTo({
-      url: pageUrlFor('anniversary', family.id), success: resolve, fail: reject,
+      url: pageUrlFor(target.plugin, family.id), success: resolve, fail: reject,
     }));
     if (pending === target) pending = null;
   } catch (e) {
-    if (valid()) wx.showToast({ title: '打开纪念日失败，可下拉刷新重试', icon: 'none' });
+    if (valid()) wx.showToast({ title: '打开提醒失败，可下拉刷新重试', icon: 'none' });
     else if (pending === target) pending = null;
   } finally { opening = false; }
 }

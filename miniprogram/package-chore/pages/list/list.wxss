@@ -1,0 +1,28 @@
+@import '../../chore.wxss';
+.heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.heading-row > view { min-width: 0; }
+button.add { flex-shrink: 0; padding: 18rpx 23rpx; border-radius: 40rpx; color: #fff; background: #687c47; font-size: 25rpx; }
+.filters { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; margin: 28rpx 0; }
+button.reset { margin-left: auto; font-size: 24rpx; }
+.chore-card { padding: 26rpx; margin-bottom: 22rpx; border: 1rpx solid #e8e3d8; border-radius: 24rpx; background: #fffdf8; }
+.chore-main { display: flex; align-items: center; gap: 18rpx; }
+button.check { width: 48rpx; height: 48rpx; flex-shrink: 0; border: 3rpx solid #c2bcae; border-radius: 50%; text-align: center; line-height: 42rpx; color: #fff; }
+button.check.checked { background: #687c47; border-color: #687c47; }
+.chore-emoji { font-size: 40rpx; flex-shrink: 0; }
+button.chore-copy { flex: 1; min-width: 0; }
+.chore-title { font-size: 30rpx; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-done .chore-title { color: #8f8b7d; text-decoration: line-through; }
+.assignee { display: flex; align-items: center; flex-wrap: wrap; gap: 9rpx; margin-top: 9rpx; color: #777563; font-size: 23rpx; }
+.assignee > text:first-of-type { max-width: 240rpx; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.recurring { border-radius: 8rpx; padding: 1rpx 9rpx; background: #edf0e4; color: #687c47; font-size: 20rpx; }
+button.edit { padding: 6rpx; font-size: 36rpx; color: #918b7e; flex-shrink: 0; }
+.note { margin: 20rpx 0 0 66rpx; padding-top: 16rpx; border-top: 1rpx dashed #e9e2d8; white-space: pre-wrap; word-break: break-all; font-size: 25rpx; color: #777563; }
+
+.wechat-panel { padding: 25rpx 28rpx; border-radius: 24rpx; background: #eef0e6; margin: 26rpx 0; }
+.wechat-title { font-size: 28rpx; font-weight: 600; margin-bottom: 8rpx; }
+.subscription-status { margin-top: 12rpx; color: #526733; font-size: 24rpx; }
+.subscription-actions { display: flex; align-items: center; gap: 24rpx; flex-wrap: wrap; margin-top: 12rpx; }
+button.subscribe { padding: 14rpx 24rpx; border-radius: 38rpx; background: #687c47; color: #fff; font-size: 25rpx; }
+button.remind { margin: 20rpx 0 0; padding: 11rpx 22rpx; border-radius: 30rpx; background: #eef0e6; color: #526733; font-size: 24rpx; }
+
+.chore-actions { display: flex; justify-content: flex-end; }

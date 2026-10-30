@@ -32,6 +32,7 @@ from app.plugins.retirement.reminders import run_retirement_loop
 from app.plugins.stock.reminders import run_stock_weekly_loop
 from app.plugins.subscription.reminders import run_subscription_reminder_loop
 from app.services.anniversary_wechat import run_wechat_subscribe_loop
+from app.services.chore_wechat import run_chore_wechat_loop
 from app.services.push_dispatcher import run_push_dispatcher
 
 
@@ -46,6 +47,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     tasks: list[asyncio.Task[None]] = []
     if settings.wechat_subscribe_enabled:
         tasks.append(asyncio.create_task(run_wechat_subscribe_loop(stop)))
+        tasks.append(asyncio.create_task(run_chore_wechat_loop(stop)))
     if settings.push_enabled:
         tasks.append(asyncio.create_task(run_push_dispatcher(stop)))
         tasks.append(asyncio.create_task(run_chat_push_dispatcher(stop)))

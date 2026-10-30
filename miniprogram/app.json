@@ -9,6 +9,11 @@
   ],
   "subpackages": [
     {
+      "root": "package-chore",
+      "name": "chore",
+      "pages": ["pages/list/list", "pages/edit/edit"]
+    },
+    {
       "root": "package-travel",
       "name": "travel",
       "pages": ["pages/list/list", "pages/add/add", "pages/city/city", "pages/viewer/viewer"]

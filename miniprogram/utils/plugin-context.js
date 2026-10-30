@@ -26,6 +26,10 @@ function pluginContext(query, pluginId) {
       return requestWithMeta({ sessionScope: scope,
         url: `/families/${encodeURIComponent(familyId)}/plugins/${pluginId}${path}` });
     },
+    members() {
+      if (!active()) return Promise.reject(staleSessionError());
+      return request({ sessionScope: scope, url: `/families/${encodeURIComponent(familyId)}/members` });
+    },
     upload(path, filePath, formData) {
       if (!active()) return Promise.reject(staleSessionError());
       return upload({ sessionScope: scope, filePath, formData,

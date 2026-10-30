@@ -12,6 +12,10 @@
 //   3. 下面 REGISTRY 加一行
 // 主包不动，符合「一个插件一个分包」的分包策略（主包只放账号与壳）。
 const REGISTRY = {
+  chore: {
+    path: '/package-chore/pages/list/list',
+    stage: 'readwrite',
+  },
   travel: {
     path: '/package-travel/pages/list/list',
     stage: 'readwrite',

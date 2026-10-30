@@ -25,6 +25,7 @@ from app.models.invitation import Invitation
 from app.models.membership import Membership
 from app.models.notification import Notification
 from app.models.user import User
+from app.models.wechat_chore import WeChatChoreSubscription
 from app.models.wechat_subscription import WeChatSubscription
 from app.plugins.registry import registry
 from app.services import auth as auth_service
@@ -105,6 +106,9 @@ async def delete_account(
     await session.execute(delete(DeviceToken).where(DeviceToken.user_id == user.id))
     await session.execute(delete(Notification).where(Notification.user_id == user.id))
     await session.execute(delete(WeChatSubscription).where(WeChatSubscription.user_id == user.id))
+    await session.execute(
+        delete(WeChatChoreSubscription).where(WeChatChoreSubscription.user_id == user.id)
+    )
     # 他发出的邀请作废（否则别人还能拿着链接进一个没人管的家）；
     # 他用过的邀请保留记录但摘掉指向（外键是 SET NULL，硬删才会自动置空）。
     await session.execute(delete(Invitation).where(Invitation.inviter_id == user.id))

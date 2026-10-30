@@ -1,0 +1,1 @@
+<view class="avatar" style="width:{{size}}rpx;height:{{size}}rpx;font-size:{{size * .65}}rpx" aria-role="img" aria-label="{{label || '家庭成员头像'}}"><image class="avatar-image" wx:if="{{src && !failed}}" src="{{src}}" mode="aspectFill" binderror="onError"/><text wx:else>{{emoji || '👤'}}</text></view>

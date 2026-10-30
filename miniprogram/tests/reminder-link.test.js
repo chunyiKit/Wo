@@ -15,6 +15,13 @@ test('消息链接只接受指定插件和家庭，已登录本人可打开所�
   assert.deepEqual(r.navigations, ['/package-anniversary/pages/list/list?familyId=' + fid]);
 });
 
+test('家务微信通知经过家庭校验打开家务分包，其他插件不能借用跳转', async () => {
+  const r = runtime(), link = r.load('./utils/reminder-link'); r.app.globalData.family = { id: fid }; r.app.globalData.families = [{ id: fid }];
+  link.remember({ plugin: 'chore', familyId: fid }); await link.openPending();
+  assert.deepEqual(r.navigations, ['/package-chore/pages/list/list?familyId=' + fid]);
+  link.remember({ plugin: 'movie', familyId: fid }); await link.openPending(); assert.equal(r.navigations.length, 1);
+});
+
 test('点击提醒时家庭已切换，校验成员身份后切回对应家庭再打开', async () => {
   const r = runtime(), link = r.load('./utils/reminder-link');
   r.app.globalData.families = [{ id: fid }];
@@ -51,7 +58,7 @@ test('切家庭期间用户离开首页，停止后续跳转', async () => {
   assert.equal(r.navigations.length, 0);
 });
 
-test('服务通知经实际启动页登录引导与首页加载后打开纪念日', async () => {
+for (const plugin of ['anniversary', 'chore']) test('服务通知经实际启动页登录引导与首页加载后打开插件：' + plugin, async () => {
   const r = runtime();
   r.app.getToken = () => 'test-session';
   r.app.refresh = async () => {};
@@ -64,9 +71,9 @@ test('服务通知经实际启动页登录引导与首页加载后打开纪念�
   };
   r.wx.switchTab = (o) => r.navigations.push(o.url);
   const index = r.page('./pages/index/index');
-  await index.onLoad({ plugin: 'anniversary', familyId: fid });
+  await index.onLoad({ plugin, familyId: fid });
   assert.equal(r.navigations[0], '/pages/home/home');
   r.wx.handler = (o) => reply(o, { current_family: { id: fid }, families: [{ id: fid }], installed_plugins: [] });
   const home = r.page('./pages/home/home'); await home.onLoad(); await flush();
-  assert.equal(r.navigations[1], '/package-anniversary/pages/list/list?familyId=' + fid);
+  assert.equal(r.navigations[1], '/package-' + plugin + '/pages/list/list?familyId=' + fid);
 });

@@ -1,0 +1,16 @@
+@import '../../chore.wxss';
+.emoji-strip { width: 100%; margin-top: 30rpx; }
+.emoji-options { display: flex; gap: 14rpx; padding-bottom: 8rpx; }
+button.emoji { width: 96rpx; height: 96rpx; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 2rpx solid transparent; border-radius: 24rpx; background: #eeeee6; font-size: 44rpx; }
+button.emoji.selected { background: #e1e8d4; border-color: #8d9d71; }
+.field { box-sizing: border-box; width: 100%; min-height: 88rpx; padding: 20rpx 24rpx; border-radius: 18rpx; border: 1rpx solid #e2dfd4; background: #fffdf8; font-size: 29rpx; line-height: 48rpx; color: #302c22; }
+.note-input { min-height: 180rpx; }
+.members { display: flex; flex-wrap: wrap; gap: 14rpx; }
+button.member { display: flex; gap: 12rpx; align-items: center; padding: 14rpx 22rpx; border: 1rpx solid #dadccf; border-radius: 36rpx; background: #fffdf8; font-size: 27rpx; max-width: 100%; }
+button.member text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+button.member.selected { border-color: #8d9d71; background: #e1e8d4; color: #526733; }
+.repeat { display: flex; align-items: flex-start; gap: 18rpx; padding: 26rpx; border-radius: 24rpx; background: #eeeee6; }
+.repeat > view { flex: 1; min-width: 0; }
+.repeat .section-title { margin-bottom: 8rpx; }
+.repeat switch { flex-shrink: 0; transform: scale(.9); transform-origin: right top; }
+button.delete { text-align: center; margin-top: 24rpx; }

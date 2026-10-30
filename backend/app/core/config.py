@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     # 微信一次性订阅独立于 App 推送；模板 1675 仅用于纪念日提醒。
     wechat_subscribe_enabled: bool = False
     wechat_anniversary_template_id: str = "YUJwnvX36_i0cO8MO9S_rtL8G51_bTkvEVl_S_AT4Qw"
+    wechat_chore_template_id: str = "Z_VwHaKX815psitagXdZv3BmbNimhhSK6lfMOpW5-54"
     wechat_subscribe_state: Literal["formal", "trial", "developer"] = "formal"
     wechat_subscribe_poll_seconds: float = 60.0
 

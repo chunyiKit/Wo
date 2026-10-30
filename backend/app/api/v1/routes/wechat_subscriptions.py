@@ -9,19 +9,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from app.api.deps import SessionDep
-from app.core.auth import CurrentUserDep, parse_bearer
+from app.core.auth import CurrentUserDep
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.permissions import require_membership
 from app.core.response import ok
-from app.models.auth_session import AuthSession
 from app.models.wechat_subscription import WeChatSubscription
 from app.plugins.anniversary.models import Anniversary
 from app.plugins.anniversary.service import next_occurrence
 from app.services import anniversary_wechat as service
-from app.services.auth import locked_user
 from app.services.notification_prefs import notification_allowed
-from app.services.session import CLIENT_MP, _hash_token
+from app.services.wechat_subscription_auth import mp_user as _mp_user
 
 router = APIRouter(prefix="/families/{family_id}/plugins/anniversary", tags=["anniversary"])
 
@@ -31,24 +29,6 @@ class SubscribeRequest(BaseModel):
     # 把授权面板显示的模板与登记结果绑定，配置切换时不能误记成新模板。
     template_id: str = Field(min_length=1, max_length=128)
     occurrence_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
-
-
-async def _mp_user(session, current_user, authorization):
-    token = parse_bearer(authorization)
-    if not token:
-        raise AppError(ErrorCode.UNAUTHORIZED, "请先在小程序登录", status_code=401)
-    user = await locked_user(session, current_user.id, token)
-    client = (
-        await session.execute(
-            select(AuthSession.client).where(
-                AuthSession.token_hash == _hash_token(token),
-                AuthSession.user_id == user.id,
-            )
-        )
-    ).scalar_one_or_none()
-    if client != CLIENT_MP or not user.wechat_openid:
-        raise AppError(ErrorCode.FORBIDDEN, "请先在小程序登录并绑定微信", status_code=403)
-    return user
 
 
 async def _event(session, family_id, event_id):
