@@ -1,0 +1,28 @@
+@import '../../expiry.wxss';
+.heading-row { display:flex; align-items:center; justify-content:space-between; gap:14rpx; }
+.heading-row > view { min-width:0; }
+.heading-row .title { font-size:38rpx; }
+button.add { flex-shrink:0; padding:18rpx 23rpx; border-radius:40rpx; color:#fff; background:#95643c; font-size:25rpx; }
+.wechat-panel { padding:25rpx 28rpx; border-radius:24rpx; background:#f1e9df; margin:26rpx 0 36rpx; }
+.wechat-title { font-size:28rpx; font-weight:600; margin-bottom:8rpx; }
+.subscription-status { margin-top:12rpx; color:#865837; font-size:24rpx; }
+.subscription-actions { display:flex; align-items:center; gap:24rpx; flex-wrap:wrap; margin-top:12rpx; }
+button.subscribe { padding:14rpx 24rpx; border-radius:38rpx; background:#95643c; color:#fff; font-size:25rpx; }
+.group-title { display:flex; align-items:center; gap:12rpx; margin:32rpx 0 18rpx; font-size:29rpx; color:#95643c; font-weight:600; }
+.group-title text { font-size:22rpx; padding:0 11rpx; border-radius:18rpx; background:#f1e9df; }
+.item-card { padding:26rpx; margin-bottom:20rpx; border:1rpx solid #e6ddd2; border-radius:24rpx; background:#fffdf8; }
+.item-main { display:flex; align-items:center; gap:16rpx; }
+.item-emoji { font-size:43rpx; flex-shrink:0; }
+button.item-copy { flex:1; min-width:0; }
+.item-name { font-size:30rpx; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.item-meta { font-size:23rpx; color:#887d70; margin-top:6rpx; }
+button.edit { padding:6rpx; font-size:36rpx; color:#a29483; flex-shrink:0; }
+.due-label { font-size:31rpx; color:#6e654f; margin-top:22rpx; font-weight:600; }
+.danger .due-label { color:#ad392e; }
+.warning .due-label { color:#a36525; }
+.paused { background:#f1eeea; }
+.paused .item-main, .paused .due-label { opacity:.6; }
+.reminder-label { font-size:23rpx; margin-top:6rpx; }
+.note { margin-top:20rpx; padding-top:16rpx; border-top:1rpx dashed #e6ddd2; white-space:pre-wrap; word-break:break-all; font-size:25rpx; color:#887d70; }
+.item-actions { display:flex; justify-content:flex-end; }
+button.toggle { margin-top:20rpx; padding:12rpx 22rpx; border-radius:30rpx; background:#f1e9df; color:#865837; font-size:24rpx; }

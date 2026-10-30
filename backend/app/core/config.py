@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     wechat_anniversary_template_id: str = "YUJwnvX36_i0cO8MO9S_rtL8G51_bTkvEVl_S_AT4Qw"
     wechat_chore_template_id: str = "Z_VwHaKX815psitagXdZv3BmbNimhhSK6lfMOpW5-54"
     wechat_calendar_template_id: str = "Z_VwHaKX815psitagXdZvx8vs6C3Qk-mZb5ODIH12es"
+    wechat_expiry_template_id: str = "Z_VwHaKX815psitagXdZv7BgfnhwOW6UgaPL3BlB23w"
     wechat_subscribe_state: Literal["formal", "trial", "developer"] = "formal"
     wechat_subscribe_poll_seconds: float = 60.0
 

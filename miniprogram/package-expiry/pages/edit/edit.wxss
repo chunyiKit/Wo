@@ -1,0 +1,33 @@
+@import '../../expiry.wxss';
+.emoji-strip { width: 100%; margin-top: 30rpx; }
+.emoji-options { display: flex; gap: 14rpx; padding-bottom: 8rpx; }
+button.emoji { width: 96rpx; height: 96rpx; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 2rpx solid transparent; border-radius: 24rpx; background: #f1e9df; font-size: 44rpx; }
+button.emoji.selected { background: #ede0cf; border-color: #c49d79; }
+.field { box-sizing: border-box; width: 100%; min-height: 88rpx; padding: 20rpx 24rpx; border-radius: 18rpx; border: 1rpx solid #e2dfd4; background: #fffdf8; font-size: 29rpx; line-height: 48rpx; color: #302c22; }
+.note-input { min-height: 180rpx; }
+.members { display: flex; flex-wrap: wrap; gap: 14rpx; }
+button.member { display: flex; gap: 12rpx; align-items: center; padding: 14rpx 22rpx; border: 1rpx solid #dadccf; border-radius: 36rpx; background: #fffdf8; font-size: 27rpx; max-width: 100%; }
+button.member text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+button.member.selected { border-color: #c49d79; background: #ede0cf; color: #865837; }
+.repeat { display: flex; align-items: flex-start; gap: 18rpx; padding: 26rpx; border-radius: 24rpx; background: #f1e9df; }
+.repeat > view { flex: 1; min-width: 0; }
+.repeat .section-title { margin-bottom: 8rpx; }
+.repeat switch { flex-shrink: 0; transform: scale(.9); transform-origin: right top; }
+button.delete { text-align: center; margin-top: 24rpx; }
+
+.date-row { display: flex; align-items: center; gap: 20rpx; }
+.date-row picker { flex: 1; min-width: 0; }
+.picker-field { padding: 20rpx 24rpx; min-height: 88rpx; background: #fffdf8; border: 1rpx solid #dfe5de; border-radius: 18rpx; font-size: 29rpx; }
+.repeats { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.reminder-days { display: flex; justify-content: space-between; align-items: center; margin-top: 20rpx; gap: 18rpx; }
+.reminder-days .picker-field { min-width: 170rpx; text-align: center; }
+.saved-note { margin-top: 30rpx; padding: 24rpx; background: #f1e9df; color: #865837; border-radius: 20rpx; font-size: 28rpx; }
+
+.kinds { display:flex; flex-wrap:wrap; gap:12rpx; }
+.notify { display:flex; align-items:flex-start; gap:18rpx; padding:26rpx; border-radius:24rpx; background:#f1e9df; }
+.notify > view { flex:1; min-width:0; }
+.notify switch { flex-shrink:0; transform:scale(.9); transform-origin:right top; }
+.notify .section-title { margin-bottom:8rpx; }
+.lead-row { display:flex; align-items:center; justify-content:space-between; gap:16rpx; margin-top:20rpx; }
+.lead-row .picker-field { min-width:200rpx; text-align:center; }
+.date-hint, .reminder-hint { margin-top:16rpx; }

@@ -7,7 +7,7 @@ let opening = false;
 let navigationVersion = 0;
 
 function remember(query) {
-  if (query && ['anniversary', 'chore', 'calendar'].includes(query.plugin) && /^[0-9a-f-]{36}$/i.test(query.familyId || '')) {
+  if (query && ['anniversary', 'chore', 'calendar', 'expiry'].includes(query.plugin) && /^[0-9a-f-]{36}$/i.test(query.familyId || '')) {
     pending = { familyId: query.familyId, plugin: query.plugin };
   }
 }
