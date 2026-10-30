@@ -9,6 +9,11 @@
   ],
   "subpackages": [
     {
+      "root": "package-pet",
+      "name": "pet",
+      "pages": ["pages/list/list", "pages/detail/detail", "pages/profile/profile", "pages/record/record", "pages/plans/plans", "pages/plan/plan", "pages/types/types"]
+    },
+    {
       "root": "package-retirement",
       "name": "retirement",
       "pages": ["pages/dashboard/dashboard", "pages/edit/edit", "pages/plan/plan", "pages/ledger/ledger"]

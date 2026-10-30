@@ -27,6 +27,7 @@ from app.api.v1.routes import (
     media_url,
     members,
     notifications,
+    pet_wechat,
     pets,
     plugins,
     wechat,
@@ -57,6 +58,7 @@ api_router.include_router(wechat_subscriptions.router)
 api_router.include_router(chore_wechat.router)
 api_router.include_router(calendar_wechat.router)
 api_router.include_router(expiry_wechat.router)
+api_router.include_router(pet_wechat.router)
 
 # Per-plugin routes (each registered via its own __init__.py).
 for _reg in registry.list_registrations():

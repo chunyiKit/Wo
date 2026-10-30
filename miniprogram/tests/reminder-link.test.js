@@ -58,7 +58,7 @@ test('切家庭期间用户离开首页，停止后续跳转', async () => {
   assert.equal(r.navigations.length, 0);
 });
 
-for (const plugin of ['anniversary', 'chore', 'calendar', 'expiry']) test('服务通知经实际启动页登录引导与首页加载后打开插件：' + plugin, async () => {
+for (const plugin of ['anniversary', 'chore', 'calendar', 'expiry', 'pet']) test('服务通知经实际启动页登录引导与首页加载后打开插件：' + plugin, async () => {
   const r = runtime();
   r.app.getToken = () => 'test-session';
   r.app.refresh = async () => {};
@@ -71,9 +71,13 @@ for (const plugin of ['anniversary', 'chore', 'calendar', 'expiry']) test('服�
   };
   r.wx.switchTab = (o) => r.navigations.push(o.url);
   const index = r.page('./pages/index/index');
-  await index.onLoad({ plugin, familyId: fid });
+  const petId = '019000a0-1100-7000-8000-000000000222';
+  await index.onLoad({ plugin, familyId: fid, ...(plugin === 'pet' ? { petId } : {}) });
   assert.equal(r.navigations[0], '/pages/home/home');
   r.wx.handler = (o) => reply(o, { current_family: { id: fid }, families: [{ id: fid }], installed_plugins: [] });
   const home = r.page('./pages/home/home'); await home.onLoad(); await flush();
-  assert.equal(r.navigations[1], '/package-' + plugin + '/pages/list/list?familyId=' + fid);
+  assert.equal(r.navigations[1], plugin === 'pet'
+    ? '/package-pet/pages/detail/detail?familyId=' + fid + '&petId=' + petId
+    : '/package-' + plugin + '/pages/list/list?familyId=' + fid);
 });
+test('宠物照护通知校验家庭后直达对应宠物，拒绝非法宠物参数',async()=>{const r=runtime(),link=r.load('./utils/reminder-link');r.app.globalData.family={id:fid};r.app.globalData.families=[{id:fid}];const petId='019000a0-1100-7000-8000-000000000222';link.remember({plugin:'pet',familyId:fid,petId:'../other'});await link.openPending();assert.equal(r.navigations.length,0);link.remember({plugin:'pet',familyId:fid,petId});await link.openPending();assert.deepEqual(r.navigations,['/package-pet/pages/detail/detail?familyId='+fid+'&petId='+petId]);});

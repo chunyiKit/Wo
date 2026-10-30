@@ -7,8 +7,9 @@ let opening = false;
 let navigationVersion = 0;
 
 function remember(query) {
-  if (query && ['anniversary', 'chore', 'calendar', 'expiry'].includes(query.plugin) && /^[0-9a-f-]{36}$/i.test(query.familyId || '')) {
-    pending = { familyId: query.familyId, plugin: query.plugin };
+  if (query && ['anniversary', 'chore', 'calendar', 'expiry', 'pet'].includes(query.plugin) && /^[0-9a-f-]{36}$/i.test(query.familyId || '')) {
+    if (query.plugin === 'pet' && query.petId && !/^[0-9a-f-]{36}$/i.test(query.petId)) return;
+    pending = { familyId: query.familyId, plugin: query.plugin, petId: query.plugin === 'pet' ? query.petId : null };
   }
 }
 function isOpening() { return opening; }
@@ -34,7 +35,9 @@ async function openPending(active = () => true) {
     }
     if (!valid() || !app.globalData.family || app.globalData.family.id !== family.id) return;
     await new Promise((resolve, reject) => wx.navigateTo({
-      url: pageUrlFor(target.plugin, family.id), success: resolve, fail: reject,
+      url: target.plugin === 'pet' && target.petId
+        ? '/package-pet/pages/detail/detail?familyId=' + encodeURIComponent(family.id) + '&petId=' + encodeURIComponent(target.petId)
+        : pageUrlFor(target.plugin, family.id), success: resolve, fail: reject,
     }));
     if (pending === target) pending = null;
   } catch (e) {

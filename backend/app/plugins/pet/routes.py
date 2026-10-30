@@ -223,6 +223,31 @@ async def create_record(
     return ok(service.record_read(row, info))
 
 
+@router.get("/pets/{pet_id}/records/{record_id}", response_model=ApiResponse[RecordRead])
+async def get_record(
+    family_id: UUID,
+    pet_id: UUID,
+    record_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+) -> ApiResponse[RecordRead]:
+    await require_membership(session, current_user.id, family_id)
+    await service.load_active_pet(session, family_id, pet_id)
+    row = await service.load_record(session, family_id, pet_id, record_id)
+    attachments = list(
+        (
+            await session.execute(
+                select(PetRecordAttachment)
+                .where(PetRecordAttachment.record_id == row.id)
+                .order_by(PetRecordAttachment.sort_order)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return ok(service.record_read(row, await member_info_map(session, family_id), attachments))
+
+
 @router.patch("/pets/{pet_id}/records/{record_id}", response_model=ApiResponse[RecordRead])
 async def update_record(
     family_id: UUID,

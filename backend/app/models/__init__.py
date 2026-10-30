@@ -17,6 +17,7 @@ from app.models.user import User
 from app.models.wechat_calendar import WeChatCalendarDelivery, WeChatCalendarSubscription
 from app.models.wechat_chore import WeChatChoreDelivery, WeChatChoreSubscription
 from app.models.wechat_expiry import WeChatExpiryDelivery, WeChatExpirySubscription
+from app.models.wechat_pet import WeChatPetDelivery, WeChatPetSubscription
 from app.models.wechat_subscription import WeChatSubscription
 
 __all__ = [
@@ -34,6 +35,8 @@ __all__ = [
     "User",
     "WeChatExpirySubscription",
     "WeChatExpiryDelivery",
+    "WeChatPetSubscription",
+    "WeChatPetDelivery",
     "WeChatSubscription",
     "WeChatChoreSubscription",
     "WeChatChoreDelivery",

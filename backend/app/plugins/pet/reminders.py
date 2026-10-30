@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import logging
 from datetime import date
+from uuid import UUID
 
 from sqlalchemy import exists
 from sqlmodel import select
@@ -13,13 +14,17 @@ from app.core.database import async_session_maker
 from app.models.pet import Pet
 from app.models.plugin import InstalledPlugin
 from app.plugins.pet.models import PetCarePlan
+from app.plugins.pet.service import local_today
 from app.services import notification as notification_service
+from app.services.pet_wechat import stage_due
 
 logger = logging.getLogger(__name__)
 
 
-async def check_due_pet_plans(session, *, today: date | None = None) -> int:
-    today = today or date.today()
+async def check_due_pet_plans(
+    session, *, today: date | None = None, family_id: UUID | None = None
+) -> int:
+    today = today or local_today()
     installed = exists().where(
         InstalledPlugin.family_id == PetCarePlan.family_id,
         InstalledPlugin.plugin_id == "pet",
@@ -36,7 +41,9 @@ async def check_due_pet_plans(session, *, today: date | None = None) -> int:
             installed,
         )
     )
-    rows = (await session.execute(stmt)).all()
+    if family_id is not None:
+        stmt = stmt.where(PetCarePlan.family_id == family_id)
+    rows = (await session.execute(stmt.with_for_update(skip_locked=True, of=PetCarePlan))).all()
     touched = 0
     for plan, pet in rows:
         if plan.last_notified_due_date == plan.next_due_date:
@@ -54,6 +61,7 @@ async def check_due_pet_plans(session, *, today: date | None = None) -> int:
             icon_emoji=pet.emoji or "🐾",
             deeplink=f"wo://family/{plan.family_id}/plugins/pet?pet={pet.id}",
         )
+        await stage_due(session, plan, "pet_care_due")
         plan.last_notified_due_date = plan.next_due_date
         session.add(plan)
         touched += 1
