@@ -17,10 +17,12 @@ BASE = "/api/v1/families/{fid}/plugins/plant"
 
 
 async def _create_family(client: AsyncClient) -> str:
-    resp = await client.post(
-        "/api/v1/families", json={"name": f"提醒测试-{uuid.uuid4().hex[:6]}"}
-    )
-    return resp.json()["data"]["id"]
+    resp = await client.post("/api/v1/families", json={"name": f"提醒测试-{uuid.uuid4().hex[:6]}"})
+    fid = resp.json()["data"]["id"]
+    assert (
+        await client.post(f"/api/v1/families/{fid}/plugins", json={"plugin_id": "plant"})
+    ).status_code == 201
+    return fid
 
 
 async def _plant_with_water_cycle(client: AsyncClient, fid: str, days: int) -> dict:
@@ -35,11 +37,7 @@ async def _plant_with_water_cycle(client: AsyncClient, fid: str, days: int) -> d
 async def _water_notice_count(client: AsyncClient, fid: str) -> int:
     notifs = (await client.get("/api/v1/notifications")).json()["data"]
     return len(
-        [
-            n
-            for n in notifs
-            if n.get("type") == "plant_water_due" and n.get("family_id") == fid
-        ]
+        [n for n in notifs if n.get("type") == "plant_water_due" and n.get("family_id") == fid]
     )
 
 
@@ -52,9 +50,7 @@ async def test_fires_when_water_due(client: AsyncClient) -> None:
         await check_due_plants(session, today=due)
 
     notifs = (await client.get("/api/v1/notifications")).json()["data"]
-    water = [
-        n for n in notifs if n.get("type") == "plant_water_due" and n["family_id"] == fid
-    ]
+    water = [n for n in notifs if n.get("type") == "plant_water_due" and n["family_id"] == fid]
     assert len(water) == 1
     assert "浇水" in water[0]["title"]
     assert "绿萝" in water[0]["title"]

@@ -58,7 +58,7 @@ test('切家庭期间用户离开首页，停止后续跳转', async () => {
   assert.equal(r.navigations.length, 0);
 });
 
-for (const plugin of ['anniversary', 'chore', 'calendar', 'expiry', 'pet']) test('服务通知经实际启动页登录引导与首页加载后打开插件：' + plugin, async () => {
+for (const plugin of ['anniversary', 'chore', 'calendar', 'expiry', 'pet', 'plant']) test('服务通知经实际启动页登录引导与首页加载后打开插件：' + plugin, async () => {
   const r = runtime();
   r.app.getToken = () => 'test-session';
   r.app.refresh = async () => {};

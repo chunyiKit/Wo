@@ -1,0 +1,32 @@
+<view class="plant-page">
+  <view class="eyebrow">A LITTLE SUNLIGHT, A LITTLE CARE</view>
+  <view class="title">为绿植设定环境。</view>
+  <view wx:if="{{loading}}" class="state">正在读取家庭设置…</view>
+  <view wx:elif="{{error}}" class="state">{{error}}<button class="primary footer" bindtap="onRetry">重试</button></view>
+  <block wx:else>
+    <view class="hint">本页设置由家庭共享，分析照片时会参考天气和植物摆放位置。</view>
+    <view class="panel">
+      <view class="section-title">天气地区</view>
+      <view class="hint">手动选择省、市、区县，使用地区参考坐标查询本家庭天气，供植物养护分析参考。</view>
+      <picker mode="region" value="{{regionValue}}" disabled="{{saving}}" bindchange="onRegionChange">
+        <view class="field region-picker"><view class="grow">{{selectedName}}</view><text class="chevron">›</text></view>
+      </picker>
+      <view wx:if="{{selectedLocation}}" class="location-summary">
+        <view class="location-caption">天气查询范围 · {{queryName}}</view>
+        <view class="location-coordinates">参考纬度 {{selectedLocation.latitude}}<text>参考经度 {{selectedLocation.longitude}}</text></view>
+        <view class="hint">{{regionNote}}</view>
+        <view class="location-status">{{regionChanged ? '地区修改尚未保存' : '已保存到家庭'}}</view>
+      </view>
+      <view wx:else class="hint section">选择地区并保存后，即可查询当地天气。</view>
+      <button wx:if="{{hasLocation}}" class="text-action" disabled="{{saving}}" bindtap="onClearRegion">清除天气地区</button>
+      <view wx:if="{{regionChanged}}" class="saved-location"><view class="location-caption">家庭当前保存</view><view class="region-name">{{savedName}}</view><view wx:if="{{!selectedLocation}}" class="location-status">保存后将清除家庭天气地区</view></view>
+    </view>
+    <view class="section">
+      <view class="section-title">摆放位置候选</view><view class="hint">点击标签可移除，只影响候选列表。已保存植物的位置会保留。</view>
+      <view class="choices section"><button wx:for="{{placements}}" wx:key="*this" class="chip" disabled="{{saving}}" data-value="{{item}}" bindtap="onRemovePlacement">{{item}} ×</button></view>
+      <view class="section"><input class="field" value="{{newPlacement}}" maxlength="24" placeholder="新增位置，如书房窗边" disabled="{{saving}}" data-field="newPlacement" bindinput="onInput"/><button class="text-action" disabled="{{saving}}" bindtap="onAddPlacement">＋ 添加候选</button></view>
+    </view>
+    <view wx:if="{{formError}}" class="form-error">{{formError}}</view>
+    <button class="primary footer" disabled="{{saving}}" bindtap="onSave">{{saving ? '正在保存…' : '保存家庭环境'}}</button>
+  </block>
+</view>

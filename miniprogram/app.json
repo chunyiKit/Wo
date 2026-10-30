@@ -9,6 +9,11 @@
   ],
   "subpackages": [
     {
+      "root": "package-plant",
+      "name": "plant",
+      "pages": ["pages/list/list", "pages/detail/detail", "pages/edit/edit", "pages/upload/upload", "pages/environment/environment"]
+    },
+    {
       "root": "package-pet",
       "name": "pet",
       "pages": ["pages/list/list", "pages/detail/detail", "pages/profile/profile", "pages/record/record", "pages/plans/plans", "pages/plan/plan", "pages/types/types"]

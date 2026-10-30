@@ -31,12 +31,13 @@ async def family_storage_keys(session: AsyncSession, family_id: UUID) -> list[st
         if columns:
             rows = await session.execute(select(*columns).where(table.c.family_id == family_id))
             keys.extend(key for row in rows for key in row if key)
-        if table.name == "plant_logs":
+        if table.name in ("plant_logs", "plant_upload_batches"):
             rows = await session.execute(
                 select(table.c.photos).where(table.c.family_id == family_id)
             )
             for photos in rows.scalars():
-                keys.extend(photo["key"] for photo in (photos or []) if photo.get("key"))
+                specs = photos.values() if isinstance(photos, dict) else photos or []
+                keys.extend(photo["key"] for photo in specs if photo.get("key"))
     keys = list(dict.fromkeys(keys))
     if not keys:
         return []
