@@ -106,8 +106,12 @@ async def update_subscription(
         updates["name"] = _validate(updates["name"], row.amount)
     if "amount" in updates and updates["amount"] is not None and updates["amount"] <= 0:
         raise AppError(ErrorCode.VALIDATION_ERROR, "金额必须大于 0", status_code=400)
-    # Editing the due date (or re-activating) should let reminders fire again.
-    if "next_due" in updates and updates["next_due"] is not None:
+    # Only an actual due-date change re-arms the pre-due reminder.
+    if (
+        "next_due" in updates
+        and updates["next_due"] is not None
+        and updates["next_due"] != row.next_due
+    ):
         row.last_notified_due = None
     for key, value in updates.items():
         setattr(row, key, value)

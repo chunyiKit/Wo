@@ -9,6 +9,11 @@
   ],
   "subpackages": [
     {
+      "root": "package-subscription",
+      "name": "subscription",
+      "pages": ["pages/list/list", "pages/edit/edit"]
+    },
+    {
       "root": "package-expiry",
       "name": "expiry",
       "pages": ["pages/list/list", "pages/edit/edit"]

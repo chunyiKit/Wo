@@ -12,6 +12,10 @@
 //   3. 下面 REGISTRY 加一行
 // 主包不动，符合「一个插件一个分包」的分包策略（主包只放账号与壳）。
 const REGISTRY = {
+  subscription: {
+    path: '/package-subscription/pages/list/list',
+    stage: 'readwrite',
+  },
   expiry: {
     path: '/package-expiry/pages/list/list',
     stage: 'readwrite',
