@@ -60,16 +60,18 @@ def _local_date(dt: datetime) -> date:
     return dt.astimezone(SHANGHAI).date()
 
 
-async def _families_with_retirement(session: AsyncSession) -> list[UUID]:
-    stmt = (
-        select(InstalledPlugin.family_id)
-        .where(
-            InstalledPlugin.plugin_id == RETIREMENT_PLUGIN_ID,
-            InstalledPlugin.enabled.is_(True),
-        )
-        .distinct()
+async def _families_with_retirement(
+    session: AsyncSession, family_id: UUID | None = None
+) -> list[UUID]:
+    # 按已安装插件行锁定家庭，收入、月供和结算在同一事务串行处理。
+    stmt = select(InstalledPlugin).where(
+        InstalledPlugin.plugin_id == RETIREMENT_PLUGIN_ID,
+        InstalledPlugin.enabled.is_(True),
     )
-    return list((await session.execute(stmt)).scalars().all())
+    if family_id is not None:
+        stmt = stmt.where(InstalledPlugin.family_id == family_id)
+    rows = (await session.execute(stmt.with_for_update(skip_locked=True))).scalars().all()
+    return list(dict.fromkeys(row.family_id for row in rows))
 
 
 async def _ledger_exists(
@@ -234,7 +236,9 @@ async def _settle_expenses(
     return 1
 
 
-async def check_retirement(session: AsyncSession, *, now: datetime | None = None) -> int:
+async def check_retirement(
+    session: AsyncSession, *, now: datetime | None = None, family_id: UUID | None = None
+) -> int:
     """One pass. Returns how many automated events fired. Commits once so a
     debt payment and its balance changes can't half-apply."""
     now_local = (now or datetime.now(SHANGHAI)).astimezone(SHANGHAI)
@@ -243,10 +247,10 @@ async def check_retirement(session: AsyncSession, *, now: datetime | None = None
     month_start = date(today.year, today.month, 1)
 
     touched = 0
-    for family_id in await _families_with_retirement(session):
-        touched += await _credit_incomes(session, family_id, today, period, month_start)
-        touched += await _charge_debts(session, family_id, today, period)
-        touched += await _settle_expenses(session, family_id, today, period, month_start)
+    for fid in await _families_with_retirement(session, family_id):
+        touched += await _credit_incomes(session, fid, today, period, month_start)
+        touched += await _charge_debts(session, fid, today, period)
+        touched += await _settle_expenses(session, fid, today, period, month_start)
 
     await session.commit()
     return touched

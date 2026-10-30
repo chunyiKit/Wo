@@ -1,0 +1,4 @@
+@import '../edit/edit.wxss';
+.basis-list { display:flex; flex-direction:column; gap:14rpx; }
+button.basis { padding:22rpx 24rpx; border-radius:20rpx; border:1rpx solid #dce4d6; font-size:27rpx; background:#fffdf8; }
+button.basis.selected { border-color:#9eaf92; background:#e0ebda; color:#52704f; }

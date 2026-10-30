@@ -1,0 +1,7 @@
+@import '../../retirement.wxss';
+.ledger-head { display:flex; align-items:flex-start; gap:16rpx; }
+.ledger-emoji { font-size:40rpx; }
+.ledger-copy { flex:1; min-width:0; }
+.ledger-note { font-size:28rpx; word-break:break-all; }
+.ledger-amount { margin-top:16rpx; text-align:right; font-size:32rpx; }
+.inflow { color:#2e8751; }

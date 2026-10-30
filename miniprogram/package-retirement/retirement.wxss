@@ -1,0 +1,29 @@
+.retirement-page { padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom)); color: #2d3c2b; }
+.retirement-page button { width: auto; min-width: 0; max-width: 100%; margin: 0; padding: 0; display: block; font-size: inherit; line-height: inherit; border-radius: 0; background: transparent; color: inherit; text-align: inherit; }
+button::after { border: 0; }
+.retirement-page button[disabled] { opacity: .5; }
+.eyebrow { color: #81927a; font-size: 21rpx; letter-spacing: 3rpx; }
+.title { font-family: 'Songti SC','SimSun',serif; font-size: 40rpx; line-height: 1.5; margin: 10rpx 0; word-break: break-all; }
+.hint { color: #7c8876; font-size: 25rpx; line-height: 1.8; }
+.state { padding: 100rpx 10rpx; text-align: center; color: #7c8876; font-size: 27rpx; }
+.empty-mark { font-size: 88rpx; margin-bottom: 22rpx; }
+.empty-title { font-size: 34rpx; color: #2d3c2b; margin-bottom: 12rpx; }
+button.primary { width: 100%; min-height: 88rpx; padding: 20rpx 24rpx; border-radius: 48rpx; background: #607c60; color: #fff; text-align: center; font-size: 29rpx; line-height: 48rpx; }
+button.text-action { padding: 16rpx 4rpx; color: #607c60; font-size: 26rpx; }
+button.danger { color: #ad392e; }
+.form-error { width: 100%; padding: 18rpx; margin: 20rpx 0; border-radius: 16rpx; color: #ad392e; background: #fbece4; font-size: 25rpx; word-break: break-all; }
+button.chip { padding: 12rpx 22rpx; border-radius: 40rpx; border: 1rpx solid #dce4d6; background: #fffdf8; font-size: 25rpx; line-height: 40rpx; }
+button.chip.selected { color: #fff; background: #607c60; border-color: #607c60; }
+.section { margin-top: 32rpx; }
+.section-title { font-size: 29rpx; font-weight: 600; margin-bottom: 16rpx; }
+.footer { margin-top: 36rpx; }
+.retirement-page button.footer { margin-top: 36rpx; }
+
+.panel { padding:28rpx; border:1rpx solid #dce4d6; border-radius:24rpx; background:#fffdf8; margin-top:24rpx; }
+.panel-title { font-size:29rpx; font-weight:600; margin-bottom:18rpx; }
+.big-money { font-size:42rpx; line-height:1.5; overflow-wrap:anywhere; }
+.row { display:flex; justify-content:space-between; gap:18rpx; align-items:flex-start; margin-top:13rpx; font-size:26rpx; }
+.row > text:first-child { flex:1; min-width:0; color:#7c8876; }
+.row > text:last-child { max-width:60%; text-align:right; word-break:break-all; }
+.surplus { color:#b44635; }
+.shortfall { color:#2e8751; }

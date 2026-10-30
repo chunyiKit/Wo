@@ -9,6 +9,11 @@
   ],
   "subpackages": [
     {
+      "root": "package-retirement",
+      "name": "retirement",
+      "pages": ["pages/dashboard/dashboard", "pages/edit/edit", "pages/plan/plan", "pages/ledger/ledger"]
+    },
+    {
       "root": "package-subscription",
       "name": "subscription",
       "pages": ["pages/list/list", "pages/edit/edit"]

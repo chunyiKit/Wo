@@ -1,0 +1,23 @@
+@import '../../retirement.wxss';
+.heading { display:flex; align-items:center; justify-content:space-between; gap:16rpx; }
+.tabs { display:flex; gap:12rpx; margin:25rpx 0; padding:8rpx; border-radius:40rpx; background:#eaf0e6; }
+button.tab { flex:1; text-align:center; padding:14rpx 8rpx; border-radius:30rpx; font-size:27rpx; color:#7c8876; }
+button.tab.selected { background:#607c60; color:#fff; }
+button.link { padding:10rpx 0; color:#607c60; font-size:26rpx; }
+.top-actions { display:flex; justify-content:space-between; align-items:center; gap:15rpx; margin-bottom:20rpx; }
+button.add { padding:14rpx 24rpx; border-radius:38rpx; color:#fff; background:#607c60; font-size:26rpx; flex-shrink:0; }
+.countdown { padding:32rpx; background:#eaf0e6; border-radius:25rpx; margin-top:20rpx; }
+.countdown-title { font-size:38rpx; line-height:1.5; margin:8rpx 0; }
+.progress-track { height:15rpx; background:#e9eee5; border-radius:20rpx; overflow:hidden; margin:20rpx 0; }
+.progress-fill { height:100%; background:#607c60; border-radius:20rpx; }
+.goal-copy { margin-top:22rpx; font-size:27rpx; line-height:1.7; }
+.item-head { display:flex; align-items:center; gap:16rpx; }
+.item-head > text { font-size:42rpx; }
+button.item-copy { flex:1; min-width:0; }
+.item-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:30rpx; font-weight:600; }
+.item-type { font-size:23rpx; color:#7c8876; margin-top:5rpx; }
+button.edit { padding:4rpx; color:#84917c; font-size:38rpx; }
+.creator { display:flex; align-items:center; gap:10rpx; margin-top:22rpx; padding-top:18rpx; border-top:1rpx dashed #dce4d6; color:#7c8876; font-size:23rpx; }
+.creator text { max-width:440rpx; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.paused { background:#f0f1ed; }
+.paused .item-head, .paused .big-money { opacity:.6; }
