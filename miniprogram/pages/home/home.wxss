@@ -258,3 +258,12 @@
   color: #fff;
   font-size: 28rpx;
 }
+
+/* 家庭采买入口 */
+button.shopping-banner { display: flex; align-items: center; gap: 18rpx; width: 100%; margin: 0 0 28rpx; padding: 24rpx; background: #f3e7d8; border-radius: 22rpx; text-align: left; color: #64442c; line-height: 1.6; }
+.shopping-banner::after { border: 0; }
+.shopping-icon { flex-shrink: 0; font-size: 42rpx; }
+.shopping-copy { min-width: 0; flex: 1; }
+.shopping-title { font-size: 27rpx; font-weight: 600; }
+.shopping-sub { margin-top: 5rpx; font-size: 23rpx; color: #806a53; }
+.shopping-arrow { flex-shrink: 0; font-size: 36rpx; }

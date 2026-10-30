@@ -9,6 +9,11 @@
   ],
   "subpackages": [
     {
+      "root": "package-stock",
+      "name": "stock",
+      "pages": ["pages/list/list", "pages/edit/edit"]
+    },
+    {
       "root": "package-recipe",
       "name": "recipe",
       "pages": ["pages/list/list", "pages/detail/detail", "pages/edit/edit"]

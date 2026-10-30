@@ -5,6 +5,10 @@
     <view class="sub" wx:if="{{memberCount > 0}}">{{memberCount}} 位成员 · {{cards.length}} 个插件</view>
   </view>
 
+  <button wx:if="{{!loading && !error && shoppingCount}}" class="shopping-banner" bindtap="onShoppingTap">
+    <text class="shopping-icon">🛒</text><view class="shopping-copy"><view class="shopping-title">采买清单还有 {{shoppingCount}} 项未完成</view><view class="shopping-sub">{{shoppingLabel}}</view></view><text class="shopping-arrow">›</text>
+  </button>
+
   <!-- 首屏加载 / 首屏失败重试 -->
   <view wx:if="{{loading}}" class="state">
     <view class="state-title">正在加载…</view>

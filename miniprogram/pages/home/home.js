@@ -13,6 +13,7 @@
 //   后端 preview.image_urls 给的是 `/raw` 代理地址，<image> 发不出 Authorization，
 //   所以拿到手还只是「哪几张」的清单；真正能加载的预签名直链由 media-url.js
 //   一次批量换回。图比文字慢，因此不阻塞首屏 —— 文字先上，图到了再补丁。
+const { shoppingPreview } = require('../../utils/shopping-preview');
 const { toCards } = require('../../utils/card-view');
 const { memoryMediaUrls } = require('../../utils/media-url');
 
@@ -35,17 +36,23 @@ Page({
     familyName: '',
     memberCount: 0,
     cards: [],
+    shoppingCount: 0,
+    shoppingLabel: '',
   },
 
   onLoad() {
+    this.shopping = shoppingPreview(this);
     this._loaded = false;
     this.load({ first: true });
   },
 
   onShow() {
+    this.shopping.reset({ current_family: app.globalData.family, installed_plugins: app.globalData.plugins });
     // 首屏交给 onLoad；之后每次回到前台静默刷新（如 App 里刚装了新插件）。
     if (this._loaded) this.load({ first: false });
   },
+
+  onUnload() { this.shopping.close(); },
 
   onHide() { require('../../utils/reminder-link').cancelOpening(); },
 
@@ -59,11 +66,13 @@ Page({
    */
   async load(o) {
     if (require('../../utils/reminder-link').isOpening()) return;
+    const shoppingLoad = this.shopping.begin();
     const first = !!(o && o.first);
     if (first) this.setData({ loading: true, error: '' });
 
     try {
       const data = await app.loadBootstrap();
+      this.shopping.load(data, shoppingLoad);
       const family = data.current_family || app.globalData.family || null;
       const familyId = family ? family.id : '';
       const cards = toCards(data.installed_plugins, familyId);
@@ -100,6 +109,8 @@ Page({
       }
     }
   },
+
+  onShoppingTap() { this.shopping.open(); },
 
   onRetry() {
     this.load({ first: true });
