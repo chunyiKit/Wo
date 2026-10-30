@@ -9,6 +9,11 @@
   ],
   "subpackages": [
     {
+      "root": "package-movie",
+      "name": "movie",
+      "pages": ["pages/list/list", "pages/edit/edit", "pages/discover/discover"]
+    },
+    {
       "root": "package-stock",
       "name": "stock",
       "pages": ["pages/list/list", "pages/edit/edit"]

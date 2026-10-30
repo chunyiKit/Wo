@@ -1,0 +1,11 @@
+<view class="movie-page">
+  <view wx:if="{{loading}}" class="state">正在准备片单…</view><view wx:elif="{{error}}" class="state"><view>{{error}}</view><view class="footer"><button class="primary" bindtap="onRetry">重试</button></view></view>
+  <block wx:else>
+    <view class="heading"><view class="eyebrow">MOVIE NOTE</view><view class="title">{{editing ? '给这部故事留点笔记。' : '把想看的故事记下来。'}}</view><view wx:if="{{!editing}}" class="hint">只填片名就行，保存后会从 TMDB 补上简介、评分和海报。</view></view>
+    <view wx:if="{{movie}}" class="info"><view class="poster"><image wx:if="{{movie.cover}}" src="{{movie.cover}}" mode="aspectFill" binderror="onImageError"/><text wx:else class="poster-mark">🎬</text></view><view class="info-copy"><view wx:if="{{movie.ratingLabel}}" class="rating">{{movie.ratingLabel}}</view><view wx:if="{{movie.statusLabel}}" class="hint">{{movie.statusLabel}}</view><view class="intro">{{movie.intro || '暂无简介'}}</view></view></view>
+    <view class="field"><view class="field-title">片名<text class="hint"> · 必填</text></view><input value="{{title}}" maxlength="80" placeholder="比如「瞬息全宇宙」" data-field="title" disabled="{{saving || deleting}}" bindinput="onInput"/></view>
+    <view class="field section"><view class="field-title">备注<text class="hint"> · 选填</text></view><textarea value="{{note}}" maxlength="500" auto-height placeholder="哪里看到的、谁推荐的、简单想说几句……" data-field="note" disabled="{{saving || deleting}}" bindinput="onInput"/></view>
+    <view wx:if="{{editing}}" class="watched-field section"><text>已经看过了</text><switch checked="{{watched}}" color="#a85d2d" disabled="{{saving || deleting}}" bindchange="onWatched"/></view>
+    <view wx:if="{{formError}}" class="form-error">{{formError}}</view><view class="footer"><button class="primary" disabled="{{saving || deleting}}" bindtap="onSave">{{saving ? '正在保存…' : editing ? '保存修改' : '加入想看'}}</button></view><button wx:if="{{editing}}" class="delete" disabled="{{saving || deleting}}" bindtap="onDelete">{{deleting ? '正在处理…' : '删除这部电影'}}</button>
+  </block>
+</view>

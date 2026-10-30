@@ -30,8 +30,12 @@ function pluginContext(query, pluginId) {
     image(path) {
       if (!active()) return Promise.reject(staleSessionError());
       const prefix = '/api/v1/families/' + encodeURIComponent(familyId) + '/';
-      if (typeof path !== 'string' || !path.startsWith(prefix)
-          || !/^[a-zA-Z0-9/-]+(?:\?v=\d+)?$/.test(path.slice(prefix.length))) return Promise.resolve('');
+      if (typeof path !== 'string' || !path.startsWith(prefix)) return Promise.resolve('');
+      const resource = path.slice(prefix.length);
+      const ordinary = /^[a-zA-Z0-9/-]+(?:\?v=\d+)?$/.test(resource);
+      // 片库只允许后端已校验的 TMDB 图片路径；不放开任意 URL 或查询参数。
+      const moviePoster = pluginId === 'movie' && /^plugins\/movie\/discover\/poster\?path=%2F[\w-]+\.(?:jpg|jpeg|png|webp)$/i.test(resource);
+      if (!ordinary && !moviePoster) return Promise.resolve('');
       if (images.has(path)) return images.get(path);
       const pending = new Promise((resolve, reject) => wx.downloadFile({
         url: baseUrl + path, header: { Authorization: 'Bearer ' + scope.token }, timeout: 15000,

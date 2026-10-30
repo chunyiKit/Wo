@@ -7,7 +7,8 @@ const flush = () => new Promise(setImmediate);
 
 // 独立运行真实页面与公共请求层，不调用线上服务。
 function runtime() {
-  const storage = new Map(), requests = [], patches = [], navigations = [], toasts = [], modules = new Map();
+  const storage = new Map(), requests = [], patches = [], navigations = [], toasts = [], modules = new Map(), timers = new Map();
+  let timerId = 0;
   const app = { globalData: { user: { id: 'user' }, family: { id: 'family' } } };
   const wx = {
     getStorageSync: (key) => storage.get(key), setStorageSync: (key, value) => storage.set(key, value),
@@ -27,7 +28,8 @@ function runtime() {
     setNavigationBarTitle() {}, stopPullDownRefresh() {},
   };
   let definition;
-  const context = vm.createContext({ wx, getApp: () => app, Page: (p) => { definition = p; }, console });
+  const context = vm.createContext({ wx, getApp: () => app, Page: (p) => { definition = p; }, console,
+    setTimeout(fn, delay) { timers.set(++timerId, { fn, delay }); return timerId; }, clearTimeout(id) { timers.delete(id); } });
   function load(name, parent = path.join(root, 'app.js')) {
     let file = path.resolve(path.dirname(parent), name);
     if (!path.extname(file)) file += '.js';
@@ -39,7 +41,7 @@ function runtime() {
   }
   const session = load('./utils/session'); session.setToken('test-session');
   return {
-    app, wx, requests, patches, navigations, toasts, session, load,
+    app, wx, requests, patches, navigations, toasts, session, load, timers,
     page(name) {
       load(name); const instance = { ...definition, data: plain(definition.data) };
       instance.setData = (patch) => {

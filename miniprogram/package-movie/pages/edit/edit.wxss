@@ -1,0 +1,10 @@
+@import '../../movie.wxss';
+.field { min-width: 0; padding: 22rpx 26rpx; background: #fff; border: 1rpx solid #e5d8cb; border-radius: 18rpx; }
+.field-title { margin-bottom: 14rpx; font-size: 27rpx; }
+input { width: 100%; height: 60rpx; color: #302219; font-size: 30rpx; }
+textarea { width: 100%; min-height: 160rpx; color: #302219; font-size: 29rpx; line-height: 1.7; }
+.info { display: flex; align-items: flex-start; gap: 24rpx; padding: 24rpx; margin-bottom: 28rpx; border-radius: 22rpx; background: #eee4d8; }
+.info .poster { width: 142rpx; height: 213rpx; flex-shrink: 0; }
+.info-copy { min-width: 0; flex: 1; }
+.watched-field { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 16rpx 4rpx; }
+button.delete { width: 100%; padding: 24rpx; margin-top: 20rpx; color: #ad392e; text-align: center; font-size: 27rpx; }

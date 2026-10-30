@@ -1,0 +1,19 @@
+@import '../../movie.wxss';
+.sorts { margin-bottom: 22rpx; }
+.genre-scroll { max-height: 290rpx; margin-bottom: 24rpx; }
+button.genre { padding: 8rpx 20rpx; font-size: 24rpx; }
+.filtering { padding: 14rpx 0; }
+.discover-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 28rpx 20rpx; }
+button.discover-card { min-width: 0; width: 100%; }
+.discover-card .poster { position: relative; width: 100%; height: 316rpx; }
+.discover-title { margin-top: 10rpx; font-size: 25rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.discover-rating { font-size: 21rpx; color: #906212; margin-top: 4rpx; }
+.added-tag { position: absolute; top: 8rpx; right: 8rpx; padding: 4rpx 9rpx; background: #a85d2d; color: #fff; border-radius: 9rpx; font-size: 19rpx; }
+button.more { padding: 28rpx; width: 100%; margin-top: 24rpx; color: #844722; text-align: center; font-size: 27rpx; }
+.end { padding: 38rpx; text-align: center; }
+.overlay { position: fixed; inset: 0; z-index: 20; background: rgba(31,27,22,.38); display: flex; align-items: flex-end; }
+.sheet { width: 100%; max-height: 86vh; overflow-y: auto; padding: 32rpx 32rpx calc(24rpx + env(safe-area-inset-bottom)); border-radius: 30rpx 30rpx 0 0; background: #f7f5f2; }
+.detail-heading { display: flex; align-items: flex-start; gap: 26rpx; }
+.detail-heading .poster { flex-shrink: 0; width: 180rpx; height: 270rpx; }
+.detail-copy { min-width: 0; flex: 1; }
+.detail-overview { max-height: 320rpx; margin-top: 24rpx; }

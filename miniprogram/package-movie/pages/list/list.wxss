@@ -1,0 +1,14 @@
+@import '../../movie.wxss';
+button.library { margin-top: 20rpx; padding: 16rpx 24rpx; border: 1rpx solid #dacdbf; border-radius: 40rpx; color: #844722; font-size: 27rpx; }
+.movie-card { margin-bottom: 24rpx; padding: 26rpx; background: #fff; border: 1rpx solid #e9e0d7; border-radius: 22rpx; }
+button.movie-main { display: flex; gap: 22rpx; width: 100%; align-items: flex-start; }
+.poster { width: 126rpx; height: 189rpx; flex-shrink: 0; }
+.movie-copy { min-width: 0; flex: 1; }
+.movie-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watched { text-decoration: line-through; color: #8d7a69; }
+.summary { margin-top: 8rpx; font-size: 25rpx; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.note { margin-top: 8rpx; word-break: break-all; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chevron { flex-shrink: 0; color: #aa927f; font-size: 32rpx; }
+.card-actions { display: flex; justify-content: flex-end; align-items: center; gap: 14rpx; flex-wrap: wrap; margin-top: 20rpx; padding-top: 18rpx; border-top: 1rpx solid #eee5dc; }
+button.status-toggle { padding: 16rpx 24rpx; border-radius: 36rpx; background: #a85d2d; color: #fff; font-size: 25rpx; text-align: center; }
+button.status-toggle.completed { background: #eee7dc; color: #736052; }
