@@ -12,6 +12,10 @@
 //   3. 下面 REGISTRY 加一行
 // 主包不动，符合「一个插件一个分包」的分包策略（主包只放账号与壳）。
 const REGISTRY = {
+  recipe: {
+    path: '/package-recipe/pages/list/list',
+    stage: 'readwrite',
+  },
   memory: {
     // P1 只有骨架；P2 接时间线 / 详情（读）；P3 接新建 / 编辑 / 上传 / 留言（写）。
     path: '/package-memory/pages/timeline/timeline',

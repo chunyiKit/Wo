@@ -1,11 +1,13 @@
 // 每个插件页面固定家庭与会话；离开、换号或切换家庭后停止读写。
-const { request } = require('./request');
+const { request, upload } = require('./request');
+const { baseUrl } = require('./config');
 const { snapshot, isCurrent, staleSessionError } = require('./session');
 
 function pluginContext(query, pluginId) {
   const family = getApp().globalData.family;
   const familyId = (query && query.familyId) || (family && family.id) || '';
   const scope = snapshot();
+  const images = new Map();
   let alive = true;
   const active = () => {
     const current = getApp().globalData.family;
@@ -13,11 +15,35 @@ function pluginContext(query, pluginId) {
   };
   return {
     familyId, active,
-    close() { alive = false; },
+    close() { alive = false; images.clear(); },
     request(path, method = 'GET', data) {
       if (!active()) return Promise.reject(staleSessionError());
       return request({ sessionScope: scope,
         url: `/families/${encodeURIComponent(familyId)}/plugins/${pluginId}${path}`, method, data });
+    },
+    upload(path, filePath) {
+      if (!active()) return Promise.reject(staleSessionError());
+      return upload({ sessionScope: scope, filePath,
+        url: `/families/${encodeURIComponent(familyId)}/plugins/${pluginId}${path}` });
+    },
+    // image 组件不能带鉴权头。只下载当前家庭的同源资源，再把临时文件交给 image。
+    image(path) {
+      if (!active()) return Promise.reject(staleSessionError());
+      const prefix = '/api/v1/families/' + encodeURIComponent(familyId) + '/';
+      if (typeof path !== 'string' || !path.startsWith(prefix)
+          || !/^[a-zA-Z0-9/-]+(?:\?v=\d+)?$/.test(path.slice(prefix.length))) return Promise.resolve('');
+      if (images.has(path)) return images.get(path);
+      const pending = new Promise((resolve, reject) => wx.downloadFile({
+        url: baseUrl + path, header: { Authorization: 'Bearer ' + scope.token }, timeout: 15000,
+        success(r) {
+          if (!active()) { reject(staleSessionError()); return; }
+          if (r.statusCode === 200 && r.tempFilePath) resolve(r.tempFilePath);
+          else reject(new Error('图片加载失败'));
+        },
+        fail() { reject(new Error('图片加载失败')); },
+      })).catch((e) => { images.delete(path); throw e; });
+      images.set(path, pending);
+      return pending;
     },
     open(path, id) {
       if (!active()) return;

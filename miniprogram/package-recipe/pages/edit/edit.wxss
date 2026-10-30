@@ -1,0 +1,20 @@
+@import '../../recipe.wxss';
+.hero { height: 310rpx; border-radius: 24rpx; }
+.emoji-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 12rpx; margin: 28rpx 0; }
+button.emoji { text-align: center; font-size: 42rpx; line-height: 76rpx; border-radius: 16rpx; border: 2rpx solid transparent; }
+button.emoji.selected { background: #f2e1d3; border-color: #a85d2d; }
+.field { min-width: 0; padding: 22rpx 26rpx; background: #fff; border: 1rpx solid #e5d8cb; border-radius: 18rpx; }
+.field-title { margin-bottom: 14rpx; font-size: 27rpx; }
+input { min-width: 0; width: 100%; height: 56rpx; font-size: 29rpx; color: #302219; }
+textarea { min-width: 0; width: 100%; min-height: 96rpx; font-size: 29rpx; line-height: 1.7; color: #302219; }
+.two-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18rpx; }
+.two-fields .field { padding: 20rpx; }
+.tag-form { display: flex; align-items: center; gap: 16rpx; margin-top: 20rpx; }
+.tag-form input { flex: 1; background: #fff; border-radius: 12rpx; padding: 12rpx 18rpx; height: 76rpx; }
+.ingredient-input { display: flex; align-items: center; gap: 12rpx; margin-bottom: 16rpx; }
+.ingredient-input input { width: 0; flex: 3; height: 86rpx; background: #fff; border: 1rpx solid #e5d8cb; border-radius: 16rpx; padding: 12rpx 20rpx; }
+.ingredient-input input + input { flex: 2; }
+button.remove { width: 64rpx; flex-shrink: 0; min-height: 80rpx; text-align: center; font-size: 38rpx; color: #955127; }
+.step-input { display: flex; align-items: flex-start; gap: 12rpx; margin-bottom: 18rpx; }
+.step-label { width: 35rpx; padding-top: 18rpx; flex-shrink: 0; color: #955127; }
+.step-input textarea { width: 0; flex: 1; background: #fff; border: 1rpx solid #e5d8cb; border-radius: 16rpx; padding: 18rpx; }

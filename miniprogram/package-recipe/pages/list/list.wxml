@@ -1,0 +1,15 @@
+<view class="recipe-page">
+  <view class="heading"><view class="eyebrow">FAMILY RECIPES</view><view class="title">把拿手菜，留在家里。</view><view class="subtitle">{{total ? '共 ' + total + ' 道菜 · 一家人的厨房笔记' : '记下熟悉的味道，全家一起看着做。'}}</view></view>
+  <view wx:if="{{loading}}" class="state">正在翻开菜谱…</view>
+  <view wx:elif="{{error}}" class="state"><view>{{error}}</view><view class="footer"><button class="primary" bindtap="onRetry">重试</button></view></view>
+  <block wx:else>
+    <button wx:if="{{refreshError}}" class="refresh-error" bindtap="onRetry">{{refreshError}}</button>
+    <view wx:if="{{!total}}" class="state"><view class="empty-mark">🍳</view><view class="empty-title">还没有菜谱</view><view>从家里的第一道拿手菜开始。</view><view class="footer"><button class="primary" bindtap="onCreate">添加第一道菜</button></view></view>
+    <block wx:else>
+      <scroll-view scroll-x class="category-scroll"><view class="category-row"><button class="chip {{!category ? 'selected' : ''}}" bindtap="onFilter">全部</button><button wx:for="{{categories}}" wx:key="*this" class="chip {{category === item ? 'selected' : ''}}" data-category="{{item}}" bindtap="onFilter">{{item}}</button></view></scroll-view>
+      <view class="grid"><button wx:for="{{items}}" wx:key="id" class="recipe-card" data-id="{{item.id}}" bindtap="onDetail" aria-label="{{item.name}}，{{item.timeLabel}}，{{item.difficultyLabel}}"><view class="cover" style="background:{{item.tint}}"><image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" data-id="{{item.id}}" binderror="onImageError"/><text wx:else class="cover-emoji">{{item.emoji}}</text><text wx:if="{{item.category}}" class="category-tag">{{item.category}}</text></view><view class="card-copy"><view class="recipe-name">{{item.name}}</view><view class="card-meta"><text>{{item.timeLabel}}</text><text>{{item.difficultyLabel}}</text></view></view></button></view>
+      <view wx:if="{{!items.length}}" class="state">这个分类还没有菜谱</view>
+      <view class="footer"><button class="primary" bindtap="onCreate">＋ 加菜谱</button></view>
+    </block>
+  </block>
+</view>

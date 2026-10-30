@@ -1,0 +1,12 @@
+@import '../../recipe.wxss';
+.category-scroll { width: 100%; margin-bottom: 28rpx; white-space: nowrap; }
+.category-row { display: inline-flex; gap: 12rpx; padding-bottom: 6rpx; }
+.category-row .chip { flex-shrink: 0; }
+.grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 24rpx; }
+button.recipe-card { min-width: 0; border-radius: 22rpx; background: #fff; overflow: hidden; box-shadow: 0 2rpx 10rpx rgba(31,27,22,.04); }
+.recipe-card .cover { height: 240rpx; position: relative; }
+.recipe-card .cover-emoji { font-size: 76rpx; }
+.category-tag { position: absolute; left: 14rpx; top: 14rpx; max-width: calc(100% - 28rpx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(48,34,25,.64); color: #fff; padding: 4rpx 14rpx; border-radius: 30rpx; font-size: 22rpx; }
+.card-copy { padding: 22rpx 20rpx; }
+.recipe-name { font-size: 29rpx; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.card-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8rpx; color: #736052; font-size: 23rpx; margin-top: 12rpx; }

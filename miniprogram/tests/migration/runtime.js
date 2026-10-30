@@ -42,7 +42,15 @@ function runtime() {
     app, wx, requests, patches, navigations, toasts, session, load,
     page(name) {
       load(name); const instance = { ...definition, data: plain(definition.data) };
-      instance.setData = (patch) => { patches.push(plain(patch)); Object.assign(instance.data, patch); };
+      instance.setData = (patch) => {
+        patches.push(plain(patch));
+        for (const [key, value] of Object.entries(patch)) {
+          const parts = key.replace(/\[(\d+)\]/g, '.$1').split('.');
+          let target = instance.data;
+          for (const part of parts.slice(0, -1)) target = target[part];
+          target[parts.at(-1)] = value;
+        }
+      };
       return instance;
     },
   };

@@ -1,0 +1,23 @@
+@import '../../recipe.wxss';
+.hero { height: 386rpx; border-radius: 24rpx; }
+.hero .cover-emoji { font-size: 120rpx; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 18rpx; color: #736052; font-size: 26rpx; }
+.pill { max-width: 100%; word-break: break-all; padding: 6rpx 18rpx; background: #f1e2d5; border-radius: 30rpx; color: #844722; }
+.note { margin-top: 28rpx; padding: 26rpx; background: #eee7db; border-radius: 20rpx; font-size: 28rpx; white-space: pre-wrap; word-break: break-all; }
+.ingredients { background: #fff; padding: 8rpx 26rpx; border-radius: 20rpx; }
+.ingredient { display: flex; justify-content: space-between; align-items: baseline; gap: 28rpx; padding: 20rpx 0; border-bottom: 1rpx solid #eee5dc; word-break: break-all; }
+.ingredient > text { min-width: 0; flex: 1; }
+.ingredient .hint { text-align: right; }
+.ingredient:last-child { border: 0; }
+.step { display: flex; gap: 24rpx; margin-top: 24rpx; }
+.step-number { flex-shrink: 0; width: 46rpx; height: 46rpx; line-height: 46rpx; border-radius: 50%; text-align: center; background: #a85d2d; color: #fff; font-size: 25rpx; }
+.step-copy { min-width: 0; flex: 1; white-space: pre-wrap; word-break: break-all; font-size: 29rpx; line-height: 1.8; }
+.author { display: flex; align-items: center; justify-content: center; gap: 10rpx; flex-wrap: wrap; margin-top: 40rpx; color: #736052; font-size: 24rpx; }
+.avatar { width: 36rpx; height: 36rpx; border-radius: 50%; text-align: center; line-height: 36rpx; }
+.overlay { position: fixed; inset: 0; z-index: 20; background: rgba(31,27,22,.38); display: flex; align-items: flex-end; }
+.sheet { width: 100%; max-height: 90vh; padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom)); border-radius: 30rpx 30rpx 0 0; background: #f7f5f2; }
+.buy-options { height: 40vh; }
+button.buy-option { display: flex; align-items: center; gap: 20rpx; width: 100%; min-height: 100rpx; padding: 18rpx 0; border-bottom: 1rpx solid #e5d8cb; }
+.check { flex-shrink: 0; width: 42rpx; height: 42rpx; border-radius: 12rpx; border: 2rpx solid #bb9e86; text-align: center; line-height: 38rpx; }
+.check.checked { background: #a85d2d; border-color: #a85d2d; color: #fff; }
+.buy-copy { flex: 1; min-width: 0; word-break: break-all; }
