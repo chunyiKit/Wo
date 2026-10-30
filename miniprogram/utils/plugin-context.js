@@ -1,5 +1,5 @@
 // 每个插件页面固定家庭与会话；离开、换号或切换家庭后停止读写。
-const { request, upload } = require('./request');
+const { request, requestWithMeta, upload } = require('./request');
 const { baseUrl } = require('./config');
 const { snapshot, isCurrent, staleSessionError } = require('./session');
 
@@ -21,9 +21,14 @@ function pluginContext(query, pluginId) {
       return request({ sessionScope: scope,
         url: `/families/${encodeURIComponent(familyId)}/plugins/${pluginId}${path}`, method, data });
     },
-    upload(path, filePath) {
+    requestWithMeta(path) {
       if (!active()) return Promise.reject(staleSessionError());
-      return upload({ sessionScope: scope, filePath,
+      return requestWithMeta({ sessionScope: scope,
+        url: `/families/${encodeURIComponent(familyId)}/plugins/${pluginId}${path}` });
+    },
+    upload(path, filePath, formData) {
+      if (!active()) return Promise.reject(staleSessionError());
+      return upload({ sessionScope: scope, filePath, formData,
         url: `/families/${encodeURIComponent(familyId)}/plugins/${pluginId}${path}` });
     },
     // image 组件不能带鉴权头。只下载当前家庭的同源资源，再把临时文件交给 image。

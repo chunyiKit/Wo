@@ -1,0 +1,7 @@
+<view class="travel-page">
+  <view class="heading"><view class="eyebrow">CITY JOURNAL</view><view class="title">{{city}}，我们来过。</view><view class="hint">{{items.length}} 段旅行 · 点开照片查看与关联回忆</view></view>
+  <view wx:if="{{loading}}" class="state">正在翻开城市图集…</view><view wx:elif="{{error}}" class="state"><view>{{error}}</view><view class="footer"><button class="primary" bindtap="onRetry">重试</button></view></view>
+  <block wx:else><button wx:if="{{refreshError}}" class="refresh-error" bindtap="onRetry">{{refreshError}}</button><view wx:if="{{!items.length}}" class="state"><view class="empty-mark">🏞️</view><view class="empty-title">这里还没有旅行记录</view><view>回到地图，记录一段新的旅行吧。</view></view>
+    <view class="trip-grid"><button wx:for="{{items}}" wx:key="id" class="trip-card" data-id="{{item.id}}" bindtap="onViewer"><view class="trip-photo"><image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFill" data-id="{{item.id}}" binderror="onImageError"/><text wx:else>🏞️</text><text wx:if="{{item.ai_status !== 'ready'}}" class="trip-status">{{item.ai_status === 'generating' ? '生成中…' : '生成失败'}}</text><text wx:if="{{item.memory}}" class="linked-mark">📸 已关联回忆</text></view><view class="trip-copy"><view class="trip-place">{{item.place || city}}</view><view wx:if="{{item.caption}}" class="trip-caption">{{item.caption}}</view><view class="hint">{{item.dateLabel}}</view></view></button></view>
+  </block>
+</view>

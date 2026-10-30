@@ -1,0 +1,21 @@
+@import '../../travel.wxss';
+.viewer-page { min-height: 100vh; background: #201b17; color: #fff5e8; padding: 28rpx 28rpx calc(36rpx + env(safe-area-inset-bottom)); }
+.viewer-top { display: flex; align-items: center; gap: 20rpx; justify-content: space-between; font-size: 28rpx; margin-bottom: 24rpx; }
+.viewer-top button { padding: 16rpx 20rpx; border: 1rpx solid #78624e; border-radius: 32rpx; font-size: 25rpx; flex-shrink: 0; }
+.photo-swiper { width: 100%; height: 49vh; min-height: 360rpx; }
+button.viewer-photo { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: #2e2720; border-radius: 22rpx; overflow: hidden; text-align: center; font-size: 72rpx; }
+.viewer-photo image { width: 100%; height: 100%; }
+.photo-navigation { display: flex; align-items: center; justify-content: space-between; margin: 12rpx 0; gap: 14rpx; }
+.photo-navigation button { padding: 16rpx 0; font-size: 25rpx; flex-shrink: 0; }
+.viewer-page .hint { color: #b9a997; font-size: 23rpx; }
+.photo-caption { padding: 22rpx 0; }
+.photo-place { font-size: 31rpx; font-weight: 600; word-break: break-all; }
+.caption { margin-top: 10rpx; color: #e1d3c3; white-space: pre-wrap; word-break: break-all; font-size: 28rpx; line-height: 1.8; }
+.memory-panel { padding: 22rpx; border: 1rpx solid #514335; border-radius: 20rpx; background: #2e2720; }
+button.linked-memory { display: flex; gap: 20rpx; width: 100%; align-items: center; font-size: 25rpx; }
+.linked-memory .picker-photo { background: #514335; }
+.memory-actions { display: flex; gap: 24rpx; flex-wrap: wrap; }
+.viewer-page button.text-action { color: #e7b48a; }
+button.delete { width: 100%; padding: 24rpx; margin-top: 24rpx; color: #e6a18c; text-align: center; font-size: 25rpx; }
+.viewer-page .sheet { color: #302219; }
+.viewer-page .sheet .hint { color: #736052; }

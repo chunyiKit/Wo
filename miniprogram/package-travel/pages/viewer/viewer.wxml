@@ -1,0 +1,14 @@
+<import src="../../memory-picker.wxml"/>
+<view class="travel-page viewer-page">
+  <view wx:if="{{loading}}" class="state">正在加载旅行照片…</view><view wx:elif="{{error}}" class="state"><view>{{error}}</view><view class="footer"><button class="outline" bindtap="onRetry">重试</button></view></view>
+  <block wx:else>
+    <view class="viewer-top"><view>{{trip.city_name}} · {{current + 1}} / {{total}}</view><button disabled="{{updating || saving}}" bindtap="onSaveImage">{{saving ? '正在保存…' : '↓ 保存相册'}}</button></view>
+    <button wx:if="{{refreshError}}" class="refresh-error" bindtap="onRetry">{{refreshError}}</button>
+    <swiper class="photo-swiper" current="{{current}}" disable-touch="{{updating || saving}}" bindchange="onChange"><swiper-item wx:for="{{items}}" wx:key="id"><button class="viewer-photo" disabled="{{updating || saving}}" bindtap="onPreview"><image wx:if="{{item.cover}}" src="{{item.cover}}" mode="aspectFit" data-id="{{item.id}}" binderror="onImageError"/><view wx:else>🏞️<view class="hint">照片加载中，或暂时不可用</view></view></button></swiper-item></swiper>
+    <view class="photo-navigation"><button disabled="{{current === 0 || updating || saving}}" data-delta="-1" bindtap="onStep">‹ 上一张</button><text class="hint">点照片可全屏缩放</text><button disabled="{{current >= total - 1 || updating || saving}}" data-delta="1" bindtap="onStep">下一张 ›</button></view>
+    <view class="photo-caption"><view class="photo-place">{{trip.place || trip.city_name}}</view><view wx:if="{{trip.caption}}" class="caption">{{trip.caption}}</view><view class="hint">{{trip.statusLabel}}</view><button wx:if="{{trip.ai_status === 'failed'}}" class="text-action" disabled="{{updating || saving}}" bindtap="onRegenerate">重新生成旅行图</button></view>
+    <view class="memory-panel"><button wx:if="{{trip.memory}}" class="linked-memory" disabled="{{updating || saving}}" bindtap="onViewMemory"><view class="picker-photo"><image wx:if="{{trip.memoryCover}}" src="{{trip.memoryCover}}" mode="aspectFill"/><text wx:else>📸</text></view><view class="picker-copy"><view class="hint">关联回忆 · {{trip.memory.event_date}}</view><view class="picker-title">{{trip.memory.title || '一段回忆'}}</view></view><text>查看 ›</text></button><view class="memory-actions"><button class="text-action" disabled="{{updating || saving}}" bindtap="onOpenMemory">{{trip.memory ? '重新关联' : '＋ 关联回忆'}}</button><button wx:if="{{trip.memory}}" class="text-action" disabled="{{updating || saving}}" bindtap="onUnlinkMemory">取消关联</button></view></view>
+    <view wx:if="{{actionError}}" class="form-error">{{actionError}}</view><button wx:if="{{albumDenied}}" class="outline" bindtap="onAlbumSettings">打开相册权限设置</button><button class="delete" disabled="{{updating || saving}}" bindtap="onDelete">删除这段旅行</button>
+  </block>
+  <template is="memoryPicker" data="{{memoryOpen,memoryLoading,memoryError,memoryQuery,memoryRows,memoryHasMore}}"/>
+</view>

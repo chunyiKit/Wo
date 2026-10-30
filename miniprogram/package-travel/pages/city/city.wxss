@@ -1,0 +1,10 @@
+@import '../../travel.wxss';
+.trip-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24rpx; }
+button.trip-card { width: 100%; min-width: 0; overflow: hidden; border-radius: 22rpx; background: #fff; border: 1rpx solid #e9e0d7; }
+.trip-photo { position: relative; width: 100%; height: 400rpx; display: flex; align-items: center; justify-content: center; background: #e7d8c4; font-size: 65rpx; }
+.trip-photo image { width: 100%; height: 100%; }
+.trip-status, .linked-mark { position: absolute; top: 14rpx; left: 14rpx; padding: 5rpx 14rpx; border-radius: 20rpx; color: #fff; background: rgba(0,0,0,.5); font-size: 21rpx; }
+.linked-mark { top: auto; bottom: 14rpx; }
+.trip-copy { padding: 22rpx; }
+.trip-place { font-size: 29rpx; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-caption { margin-top: 8rpx; font-size: 25rpx; color: #736052; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }

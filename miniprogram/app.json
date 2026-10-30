@@ -9,6 +9,11 @@
   ],
   "subpackages": [
     {
+      "root": "package-travel",
+      "name": "travel",
+      "pages": ["pages/list/list", "pages/add/add", "pages/city/city", "pages/viewer/viewer"]
+    },
+    {
       "root": "package-movie",
       "name": "movie",
       "pages": ["pages/list/list", "pages/edit/edit", "pages/discover/discover"]
