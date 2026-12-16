@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Mac-side Antigravity sync CLI for the Wo 家庭理财 (wealth) plugin.
+
+Zero third-party dependencies (Python 3.12 standard library only).
+Allows Antigravity (Gemini 4 Neon) running on the user's Mac — either on demand
+or via `/schedule` — to:
+  1. `pull-snapshot`: fetch the family's sanitized portfolio & valuation snapshot
+     from the mainland China backend.
+  2. `push-metrics`: optionally patch 10-year PE/PB/ERP percentiles into the
+     backend watchlist.
+  3. `push-briefing`: upload the structured macro/news AI briefing to the
+     backend database and trigger the phone's JPush notification.
+
+Environment variables (can be overridden via CLI flags):
+  WO_WEALTH_BASE_URL     e.g. https://wo.example.com
+  WO_WEALTH_FAMILY_ID    UUID of the family in Wo
+  WO_WEALTH_AGENT_TOKEN  matches WEALTH_AGENT_TOKEN in /etc/wo/app.env
+  WO_CA_CERT             optional path to self-signed CA cert (e.g. assets/certs/wo_ca.crt)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import ssl
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+
+def _build_ssl_context(ca_cert: str | None, insecure: bool) -> ssl.SSLContext | None:
+    if insecure:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        return ctx
+    if ca_cert:
+        path = Path(ca_cert).expanduser()
+        if not path.is_file():
+            raise SystemExit(f"CA 证书文件不存在：{path}")
+        return ssl.create_default_context(cafile=str(path))
+    return None
+
+
+def _request_json(
+    method: str,
+    url: str,
+    *,
+    token: str,
+    payload: dict[str, Any] | None = None,
+    ssl_ctx: ssl.SSLContext | None = None,
+    timeout: float = 30.0,
+) -> dict[str, Any]:
+    headers = {
+        "Accept": "application/json",
+        "X-Wealth-Agent-Token": token,
+    }
+    data: bytes | None = None
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, context=ssl_ctx, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8")
+            return json.loads(raw)
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise SystemExit(f"HTTP {exc.code} 请求失败 ({url}):\n{body}") from exc
+    except urllib.error.URLError as exc:
+        raise SystemExit(f"无法连接后端 ({url}): {exc.reason}") from exc
+
+
+def _resolve_required(args: argparse.Namespace) -> tuple[str, str, str]:
+    base_url = (args.base_url or os.environ.get("WO_WEALTH_BASE_URL") or "").strip().rstrip("/")
+    family_id = (args.family_id or os.environ.get("WO_WEALTH_FAMILY_ID") or "").strip()
+    token = (args.token or os.environ.get("WO_WEALTH_AGENT_TOKEN") or "").strip()
+    missing = [
+        name
+        for name, val in (
+            ("--base-url / WO_WEALTH_BASE_URL", base_url),
+            ("--family-id / WO_WEALTH_FAMILY_ID", family_id),
+            ("--token / WO_WEALTH_AGENT_TOKEN", token),
+        )
+        if not val
+    ]
+    if missing:
+        raise SystemExit("缺少必要配置：" + "、".join(missing))
+    return base_url, family_id, token
+
+
+def _load_json_input(file_arg: str) -> dict[str, Any]:
+    raw = sys.stdin.read() if file_arg == "-" else Path(file_arg).read_text(encoding="utf-8")
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise SystemExit("输入 JSON 顶层必须是对象")
+    return data
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Wo 家庭理财 Mac Antigravity 同步工具（pull-snapshot / push-metrics / push-briefing）"
+    )
+    parser.add_argument("--base-url", help="后端根地址（不含 /api/v1），默认取 WO_WEALTH_BASE_URL")
+    parser.add_argument("--family-id", help="家庭 UUID，默认取 WO_WEALTH_FAMILY_ID")
+    parser.add_argument("--token", help="Agent 同步密钥，默认取 WO_WEALTH_AGENT_TOKEN")
+    parser.add_argument(
+        "--ca-cert",
+        default=os.environ.get("WO_CA_CERT"),
+        help="可选：自签 CA 证书路径（如 assets/certs/wo_ca.crt）",
+    )
+    parser.add_argument("--insecure", action="store_true", help="跳过 TLS 证书校验（仅调试用）")
+
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_pull = sub.add_parser("pull-snapshot", help="拉取脱敏家庭持仓与估值快照 JSON")
+    p_pull.add_argument("-o", "--output", help="写入目标文件（不填则打印到 stdout）")
+
+    p_metrics = sub.add_parser("push-metrics", help="推送指数 10 年历史 PE/PB/ERP 分位数据")
+    p_metrics.add_argument("--file", required=True, help="metrics JSON 文件路径（或 '-' 读 stdin）")
+
+    p_brief = sub.add_parser("push-briefing", help="推送 Gemini 4 Neon 生成的结构化理财简报")
+    p_brief.add_argument("--file", required=True, help="briefing JSON 文件路径（或 '-' 读 stdin）")
+    p_brief.add_argument("--no-notify", action="store_true", help="写入但不发送手机推送通知")
+
+    args = parser.parse_args()
+    base_url, family_id, token = _resolve_required(args)
+    ssl_ctx = _build_ssl_context(args.ca_cert, args.insecure)
+    prefix = f"{base_url}/api/v1/families/{family_id}/plugins/wealth/agent"
+
+    if args.cmd == "pull-snapshot":
+        envelope = _request_json("GET", f"{prefix}/snapshot", token=token, ssl_ctx=ssl_ctx)
+        pretty = json.dumps(envelope.get("data"), ensure_ascii=False, indent=2)
+        if args.output:
+            Path(args.output).write_text(pretty + "\n", encoding="utf-8")
+            print(f"已保存脱敏快照到 {args.output}")
+        else:
+            print(pretty)
+        return
+
+    if args.cmd == "push-metrics":
+        payload = _load_json_input(args.file)
+        envelope = _request_json(
+            "POST", f"{prefix}/watchlist-metrics", token=token, payload=payload, ssl_ctx=ssl_ctx
+        )
+        items = envelope.get("data") or []
+        print(f"已更新 {len(items)} 条观察清单估值信号")
+        return
+
+    if args.cmd == "push-briefing":
+        payload = _load_json_input(args.file)
+        if args.no_notify:
+            payload["notify"] = False
+        envelope = _request_json(
+            "POST", f"{prefix}/briefings", token=token, payload=payload, ssl_ctx=ssl_ctx
+        )
+        data = envelope.get("data") or {}
+        print(f"已推送研报：{data.get('title')} (id={data.get('id')})")
+
+
+if __name__ == "__main__":
+    main()
