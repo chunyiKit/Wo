@@ -61,12 +61,14 @@ def normalize_phone(raw: str) -> str:
 
 
 async def login_or_register(
-    session: AsyncSession, raw_phone: str, password: str
+    session: AsyncSession, raw_phone: str, password: str, *, allow_register: bool = True
 ) -> tuple[User, bool]:
     """Authenticate or register a phone with a password. Returns (user, is_new).
 
     Raises UNAUTHORIZED when a known account's password doesn't match, and
-    VALIDATION_ERROR for a too-short/long password.
+    VALIDATION_ERROR for a too-short/long password. When registration is not
+    allowed, an unknown phone returns REGISTRATION_REQUIRED without creating
+    an account or issuing a session.
     """
     phone = normalize_phone(raw_phone)
     validate_password(password)
@@ -79,6 +81,13 @@ async def login_or_register(
         if not existing.password_hash or not valid:
             raise AppError(ErrorCode.UNAUTHORIZED, _LOGIN_ERROR, status_code=401)
         return existing, False
+
+    if not allow_register:
+        raise AppError(
+            ErrorCode.REGISTRATION_REQUIRED,
+            "这个手机号还没有注册，请再次输入密码以创建账号",
+            status_code=409,
+        )
 
     user = User(
         phone=phone,

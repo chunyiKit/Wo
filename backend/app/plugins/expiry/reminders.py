@@ -22,6 +22,7 @@ import asyncio
 import contextlib
 import logging
 from datetime import date
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -29,6 +30,7 @@ from sqlmodel import select
 from app.core.config import settings
 from app.core.database import async_session_maker
 from app.plugins.expiry.models import ExpiryItem
+from app.plugins.expiry.service import local_today
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +39,9 @@ def _deeplink(family_id) -> str:
     return f"wo://family/{family_id}/plugins/expiry"
 
 
-async def check_due_expiries(session: AsyncSession, *, today: date | None = None) -> int:
+async def check_due_expiries(
+    session: AsyncSession, *, today: date | None = None, family_id: UUID | None = None
+) -> int:
     """One pass. Returns how many items had a notification event.
 
     Stages every notification + dedup write and commits once.
@@ -45,10 +49,13 @@ async def check_due_expiries(session: AsyncSession, *, today: date | None = None
     # Imported lazily so this module stays importable without the notification
     # service being initialized at import time (mirrors the other reminders).
     from app.services import notification as notification_service
+    from app.services.expiry_wechat import stage_due
 
-    today = today or date.today()
+    today = today or local_today()
     stmt = select(ExpiryItem).where(ExpiryItem.active.is_(True))
-    rows = list((await session.execute(stmt)).scalars().all())
+    if family_id is not None:
+        stmt = stmt.where(ExpiryItem.family_id == family_id)
+    rows = list((await session.execute(stmt.with_for_update(skip_locked=True))).scalars().all())
 
     touched = 0
     for item in rows:
@@ -66,6 +73,7 @@ async def check_due_expiries(session: AsyncSession, *, today: date | None = None
                     icon_emoji=item.emoji or "📄",
                     deeplink=_deeplink(item.family_id),
                 )
+                await stage_due(session, item, "expiry_expired")
                 item.last_expired_notified_on = item.expire_on
                 session.add(item)
                 touched += 1
@@ -87,6 +95,7 @@ async def check_due_expiries(session: AsyncSession, *, today: date | None = None
                 icon_emoji=item.emoji or "📄",
                 deeplink=_deeplink(item.family_id),
             )
+            await stage_due(session, item, "expiry_due")
             item.last_pre_notified_on = item.expire_on
             session.add(item)
             touched += 1

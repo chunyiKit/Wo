@@ -16,7 +16,10 @@ from app.api.v1.routes import (
     ai_config,
     app_release,
     auth,
+    calendar_wechat,
+    chore_wechat,
     devices,
+    expiry_wechat,
     families,
     health,
     invitations,
@@ -24,10 +27,14 @@ from app.api.v1.routes import (
     media_url,
     members,
     notifications,
+    pet_wechat,
     pets,
+    plant_wechat,
     plugins,
     wechat,
+    wechat_subscriptions,
 )
+from app.plugins.plant.uploads import router as plant_upload_router
 from app.plugins.registry import registry
 
 api_router = APIRouter(prefix="/api/v1")
@@ -49,6 +56,13 @@ api_router.include_router(devices.router)
 api_router.include_router(app_release.router)
 api_router.include_router(ai_config.router)
 api_router.include_router(wechat.router)
+api_router.include_router(wechat_subscriptions.router)
+api_router.include_router(chore_wechat.router)
+api_router.include_router(calendar_wechat.router)
+api_router.include_router(expiry_wechat.router)
+api_router.include_router(pet_wechat.router)
+api_router.include_router(plant_wechat.router)
+api_router.include_router(plant_upload_router)
 
 # Per-plugin routes (each registered via its own __init__.py).
 for _reg in registry.list_registrations():

@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -80,6 +82,17 @@ class Settings(BaseSettings):
     # Upstream call timeout. The WeChat auth API is fast; a short budget keeps a
     # slow upstream from holding a request slot (and a DB transaction) hostage.
     wechat_timeout_seconds: float = 5.0
+
+    # 微信一次性订阅独立于 App 推送；模板 1675 仅用于纪念日提醒。
+    wechat_subscribe_enabled: bool = False
+    wechat_anniversary_template_id: str = "YUJwnvX36_i0cO8MO9S_rtL8G51_bTkvEVl_S_AT4Qw"
+    wechat_chore_template_id: str = "Z_VwHaKX815psitagXdZv3BmbNimhhSK6lfMOpW5-54"
+    wechat_calendar_template_id: str = "Z_VwHaKX815psitagXdZvx8vs6C3Qk-mZb5ODIH12es"
+    wechat_plant_template_id: str = "Z_VwHaKX815psitagXdZv7BgfnhwOW6UgaPL3BlB23w"
+    wechat_pet_template_id: str = "Z_VwHaKX815psitagXdZv7BgfnhwOW6UgaPL3BlB23w"
+    wechat_expiry_template_id: str = "Z_VwHaKX815psitagXdZv7BgfnhwOW6UgaPL3BlB23w"
+    wechat_subscribe_state: Literal["formal", "trial", "developer"] = "formal"
+    wechat_subscribe_poll_seconds: float = 60.0
 
     # ---- Push (JPush / 极光推送) -------------------------------------------
     # Master switch. When false: notifications skip outbox staging and the

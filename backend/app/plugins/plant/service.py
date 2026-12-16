@@ -7,8 +7,9 @@ Plant-specific reasoning lives here (and in `ai.py`), never in the shared
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +26,10 @@ from app.plugins.registry import PluginPreview
 
 _PLUGIN_COLOR = "plant"
 _PLUGIN_EMOJI = "🌿"
+
+
+def local_today() -> date:
+    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
 
 
 def build_storage_key(
@@ -54,10 +59,7 @@ def build_log_read(log: PlantLog) -> PlantLogRead:
     New logs store all photos in `log.photos` → one indexed URL each. Legacy
     logs (single `photo_storage_key`, no `photos`) → the old /photo URL.
     """
-    base = (
-        f"/api/v1/families/{log.family_id}/plugins/plant/plants/"
-        f"{log.plant_id}/logs/{log.id}"
-    )
+    base = f"/api/v1/families/{log.family_id}/plugins/plant/plants/{log.plant_id}/logs/{log.id}"
     v = log.photo_version or 1
     photo_urls: list[str] = []
     if log.photos:
@@ -77,25 +79,16 @@ def read_with_photos(log: PlantLog, photo_urls: list[str]) -> PlantLogRead:
     )
 
 
-def arm_due_dates(plant: Plant, *, today: date) -> None:
-    """Recompute `next_*_due` from the current intervals.
-
-    Setting an interval arms the reminder (next due = today + interval). Clearing
-    it (None) disarms — the reminder loop skips plants with a null due date.
-    Mutates `plant` in place (caller commits).
-    """
-    if plant.water_interval_days:
-        plant.next_water_due = date.fromordinal(
-            today.toordinal() + plant.water_interval_days
-        )
-    else:
-        plant.next_water_due = None
-    if plant.fert_interval_days:
-        plant.next_fert_due = date.fromordinal(
-            today.toordinal() + plant.fert_interval_days
-        )
-    else:
-        plant.next_fert_due = None
+def arm_due_dates(plant: Plant, *, today: date, fields: set[str] | None = None) -> None:
+    """只重新设置发生变化或明确采纳的周期，避免编辑一项推迟另一项。"""
+    for kind in ("water", "fert"):
+        field = kind + "_interval_days"
+        if fields is not None and field not in fields:
+            continue
+        interval = getattr(plant, field)
+        due = date.fromordinal(today.toordinal() + interval) if interval else None
+        setattr(plant, "next_" + kind + "_due", due)
+        setattr(plant, "last_notified_" + kind + "_due", None)
 
 
 async def preview_hook(
@@ -113,9 +106,7 @@ async def preview_hook(
     total = int(
         (
             await session.execute(
-                select(func.count())
-                .select_from(Plant)
-                .where(Plant.family_id == family_id)
+                select(func.count()).select_from(Plant).where(Plant.family_id == family_id)
             )
         ).scalar_one()
     )
@@ -129,11 +120,7 @@ async def preview_hook(
 
     # Nearest upcoming/overdue water or fert task across the family's plants.
     rows = list(
-        (
-            await session.execute(
-                select(Plant).where(Plant.family_id == family_id)
-            )
-        ).scalars().all()
+        (await session.execute(select(Plant).where(Plant.family_id == family_id))).scalars().all()
     )
     best: tuple[date, str, str, str] | None = None  # (due, kind, name, emoji)
     for p in rows:

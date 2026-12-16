@@ -5,9 +5,9 @@
 
 **首登策略 A（手机号 + 密码后绑定）**：
 小程序先 `wx.login()` 拿 code 打 A1 —— 已绑定就直接拿 token 进主页（零输入）；
-没绑定则弹出手机号/密码表单，用户填完打 A2 一次性完成「登录（或注册）+ 绑定」。
-因此**没有独立的注册端点**：A2 复用 `login_or_register`，与 App 的注册语义一致
-（未知手机号按新账号创建）。
+没绑定则显示手机号/密码表单，A2 默认只登录；未知手机号返回
+`REGISTRATION_REQUIRED`，客户端展开确认密码，校验一致后带 `register=true`
+重新提交 A2，完成注册和绑定。独立注册页也必须显式带上该标记。
 
 关于 `resolve_user_id` 要求 `password_hash` 非空：策略 A 保证每个微信绑定用户都
 是通过手机号+密码进来的，一定带密码，所以无需放宽该校验。若将来引入免密注册
@@ -37,6 +37,12 @@ from app.core.rate_limit import SlidingWindowRateLimiter, client_ip
 from app.core.response import ApiResponse, ok
 from app.models.auth_session import AuthSession
 from app.models.user import User, UserRead
+from app.models.wechat_chore import WeChatChoreSubscription
+from app.models.wechat_calendar import WeChatCalendarSubscription
+from app.models.wechat_expiry import WeChatExpirySubscription
+from app.models.wechat_pet import WeChatPetSubscription
+from app.models.wechat_plant import WeChatPlantSubscription
+from app.models.wechat_subscription import WeChatSubscription
 from app.services import auth as auth_service
 from app.services import wechat as wechat_service
 from app.services.session import CLIENT_MP, issue_session
@@ -66,6 +72,7 @@ class WeChatBindRequest(BaseModel):
     code: str = Field(min_length=1, max_length=256)
     phone: str = Field(max_length=32)
     password: str = Field(max_length=64)
+    allow_register: bool = Field(default=False, alias="register")
 
 
 class WeChatLoginResponse(BaseModel):
@@ -176,9 +183,8 @@ async def wechat_bind(
 ) -> ApiResponse[WeChatAuthResponse]:
     """Bind the caller's WeChat identity to a Wo account, logging in first.
 
-    `phone` + `password` authenticate (or register) exactly like `/auth/login`;
-    the resolved account then gets `wechat_openid` / `wechat_unionid` stamped on
-    it and a mini-program session is minted.
+    默认只验证已有账号；手机号不存在时返回 REGISTRATION_REQUIRED，不写入用户、
+    绑定或会话。客户端确认密码后显式传 register=true，才允许创建新账号。
 
     Idempotent on retry: if this WeChat identity is already bound and the
     supplied password matches that account, the existing account is returned
@@ -188,6 +194,8 @@ async def wechat_bind(
     if not _wechat_ip_limiter.check(client_ip(request)):
         raise _too_many()
 
+    phone = auth_service.normalize_phone(payload.phone)
+    auth_service.validate_password(payload.password)
     ws = await wechat_service.code_to_session(payload.code)
 
     existing = await _find_bound_user(session, ws)
@@ -198,7 +206,7 @@ async def wechat_bind(
             raise AppError(
                 ErrorCode.WECHAT_OPENID_BOUND, "微信绑定状态已变化，请重试", status_code=409
             )
-        if not existing.password_hash or not verify_password(
+        if existing.phone != phone or not existing.password_hash or not verify_password(
             payload.password, existing.password_hash
         ):
             raise AppError(
@@ -209,7 +217,7 @@ async def wechat_bind(
         user, is_new = existing, False
     else:
         user, is_new = await auth_service.login_or_register(
-            session, payload.phone, payload.password
+            session, phone, payload.password, allow_register=payload.allow_register
         )
 
     user = await _locked_user(session, user.id)
@@ -285,6 +293,25 @@ async def unbind_wechat(
     current_user.wechat_openid = None
     current_user.wechat_unionid = None
     session.add(current_user)
+    # 解绑同时删除一次性授权及队列，清除旧 openid 快照。
+    await session.execute(
+        delete(WeChatSubscription).where(WeChatSubscription.user_id == current_user.id)
+    )
+    await session.execute(
+        delete(WeChatChoreSubscription).where(WeChatChoreSubscription.user_id == current_user.id)
+    )
+    await session.execute(
+        delete(WeChatCalendarSubscription).where(WeChatCalendarSubscription.user_id == current_user.id)
+    )
+    await session.execute(
+        delete(WeChatExpirySubscription).where(WeChatExpirySubscription.user_id == current_user.id)
+    )
+    await session.execute(
+        delete(WeChatPetSubscription).where(WeChatPetSubscription.user_id == current_user.id)
+    )
+    await session.execute(
+        delete(WeChatPlantSubscription).where(WeChatPlantSubscription.user_id == current_user.id)
+    )
     # Unbinding should sign the mini program out: its tokens were only ever
     # obtainable through the WeChat identity we just dropped. The app's own
     # sessions are untouched.

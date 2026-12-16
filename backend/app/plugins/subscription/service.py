@@ -1,9 +1,10 @@
 """Subscription business logic — cycle date math, read builder, preview hook."""
 
 from calendar import monthrange
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -38,9 +39,13 @@ def advance_due(current: date, cycle: str) -> date:
     return _clamp_day(current.year, current.month + 1, current.day)
 
 
+def local_today() -> date:
+    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
+
+
 def build_read(row: Subscription, today: date | None = None) -> SubscriptionRead:
     """Serialize a row, injecting `days_until` (immutable copy)."""
-    today = today or date.today()
+    today = today or local_today()
     read = SubscriptionRead.model_validate(row, from_attributes=True)
     return read.model_copy(update={"days_until": (row.next_due - today).days})
 
@@ -62,7 +67,7 @@ async def preview_hook(
             emoji="💳",
         )
 
-    today = date.today()
+    today = local_today()
     nxt = min(rows, key=lambda r: r.next_due)
     delta = (nxt.next_due - today).days
     amount = format_amount(nxt.amount)

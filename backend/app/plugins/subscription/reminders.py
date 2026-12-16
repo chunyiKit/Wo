@@ -20,6 +20,7 @@ import asyncio
 import contextlib
 import logging
 from datetime import date
+from uuid import UUID
 
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,7 +31,7 @@ from app.core.database import async_session_maker
 from app.models.plugin import InstalledPlugin
 from app.plugins.accounting.models import Transaction
 from app.plugins.subscription.models import Subscription
-from app.plugins.subscription.service import advance_due, format_amount
+from app.plugins.subscription.service import advance_due, format_amount, local_today
 from app.services import notification as notification_service
 
 logger = logging.getLogger(__name__)
@@ -63,15 +64,19 @@ async def _record_to_accounting(session: AsyncSession, sub: Subscription) -> Non
     )
 
 
-async def check_due_subscriptions(session: AsyncSession, *, today: date | None = None) -> int:
+async def check_due_subscriptions(
+    session: AsyncSession, *, today: date | None = None, family_id: UUID | None = None
+) -> int:
     """One pass. Returns how many subscriptions had a notification/charge event.
 
     Stages everything (notifications, transactions, date roll-forward) and
     commits once so a charge and its date advance can't half-apply.
     """
-    today = today or date.today()
+    today = today or local_today()
     stmt = select(Subscription).where(Subscription.active.is_(True))
-    rows = list((await session.execute(stmt)).scalars().all())
+    if family_id is not None:
+        stmt = stmt.where(Subscription.family_id == family_id)
+    rows = list((await session.execute(stmt.with_for_update(skip_locked=True))).scalars().all())
 
     touched = 0
     for sub in rows:

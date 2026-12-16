@@ -22,8 +22,9 @@ from app.plugins.calendar.models import (
     CalendarItemRead,
     CalendarItemUpdate,
 )
-from app.plugins.calendar.service import advance_occurrence, build_read
+from app.plugins.calendar.service import advance_occurrence, build_read, local_today
 from app.services import notification as notification_service
+from app.services.calendar_wechat import stage as stage_wechat
 from app.services.membership import MemberInfo
 from app.services.membership import member_info_map as member_map
 
@@ -96,6 +97,7 @@ async def _notify_newly_assigned(
         icon_emoji=row.emoji or "📅",
         deeplink=f"wo://family/{family_id}/plugins/calendar",
     )
+    await stage_wechat(session, row, "calendar_assigned")
 
 
 @router.get("/items", response_model=ApiResponse[list[CalendarItemRead]])
@@ -114,7 +116,7 @@ async def list_items(
         stmt = stmt.where(CalendarItem.done.is_(done))
     rows = list((await session.execute(stmt)).scalars().all())
     members = await member_map(session, family_id)
-    today = date.today()
+    today = local_today()
     reads = [build_read(r, members, today) for r in rows]
     # Open first; within open, soonest next_date first (None → far future);
     # within done, most-recently-completed first.
@@ -152,7 +154,7 @@ async def create_item(
     await _notify_newly_assigned(session, family_id, row, current_user, members)
     await session.commit()
     await session.refresh(row)
-    return ok(build_read(row, members, date.today()))
+    return ok(build_read(row, members, local_today()))
 
 
 @router.put("/items/{item_id}", response_model=ApiResponse[CalendarItemRead])
@@ -183,7 +185,7 @@ async def update_item(
         await _notify_newly_assigned(session, family_id, row, current_user, members)
     await session.commit()
     await session.refresh(row)
-    return ok(build_read(row, members, date.today()))
+    return ok(build_read(row, members, local_today()))
 
 
 @router.delete("/items/{item_id}", response_model=ApiResponse[dict])
@@ -212,7 +214,7 @@ async def complete_item(
     todo is marked done. Idempotent for single items."""
     await require_membership(session, current_user.id, family_id)
     row = await _load(session, family_id, item_id)
-    today = date.today()
+    today = local_today()
     if row.event_date is not None and row.repeat != "none":
         row.event_date = advance_occurrence(row.event_date, row.repeat, today)
         row.last_notified_occurrence = None
@@ -245,7 +247,7 @@ async def reopen_item(
         await session.commit()
         await session.refresh(row)
     members = await member_map(session, family_id)
-    return ok(build_read(row, members, date.today()))
+    return ok(build_read(row, members, local_today()))
 
 
 @router.post("/items/{item_id}/remind", response_model=ApiResponse[dict])
@@ -274,5 +276,6 @@ async def remind_item(
         icon_emoji=row.emoji or "📅",
         deeplink=f"wo://family/{family_id}/plugins/calendar",
     )
+    await stage_wechat(session, row, "calendar_remind")
     await session.commit()
     return ok({"reminded": str(row.assigned_to)})

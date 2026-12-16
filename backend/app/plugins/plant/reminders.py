@@ -17,34 +17,45 @@ import asyncio
 import contextlib
 import logging
 from datetime import date
+from uuid import UUID
 
+from sqlalchemy import exists
 from sqlmodel import select
 
 from app.core.config import settings
 from app.core.database import async_session_maker
+from app.models.plugin import InstalledPlugin
 from app.plugins.plant.models import Plant
+from app.plugins.plant.service import local_today
 from app.services import notification as notification_service
+from app.services.plant_wechat import stage_due
 
 logger = logging.getLogger(__name__)
 
 
-def _advance(due: date, interval_days: int) -> date:
-    """Roll a due date forward by the interval, past today if it was overdue, so
-    a missed window doesn't fire every poll."""
-    today = date.today()
-    nxt = date.fromordinal(due.toordinal() + interval_days)
-    while nxt <= today:
-        nxt = date.fromordinal(nxt.toordinal() + interval_days)
-    return nxt
+def _advance(due: date, interval_days: int, *, today: date | None = None) -> date:
+    today = today or local_today()
+    steps = max(1, (today - due).days // interval_days + 1)
+    return date.fromordinal(due.toordinal() + steps * interval_days)
 
 
-async def check_due_plants(session, *, today: date | None = None) -> int:
+async def check_due_plants(
+    session, *, today: date | None = None, family_id: UUID | None = None
+) -> int:
     """One pass. Returns how many plants had a reminder event.
 
     Stages all notifications + date roll-forwards and commits once.
     """
-    today = today or date.today()
-    rows = list((await session.execute(select(Plant))).scalars().all())
+    today = today or local_today()
+    installed = exists().where(
+        InstalledPlugin.family_id == Plant.family_id,
+        InstalledPlugin.plugin_id == "plant",
+        InstalledPlugin.enabled.is_(True),
+    )
+    stmt = select(Plant).where(installed)
+    if family_id is not None:
+        stmt = stmt.where(Plant.family_id == family_id)
+    rows = list((await session.execute(stmt.with_for_update(skip_locked=True))).scalars().all())
 
     touched = 0
     for plant in rows:
@@ -68,8 +79,9 @@ async def check_due_plants(session, *, today: date | None = None) -> int:
             )
             plant.last_notified_water_due = plant.next_water_due
             plant.next_water_due = _advance(
-                plant.next_water_due, plant.water_interval_days
+                plant.next_water_due, plant.water_interval_days, today=today
             )
+            await stage_due(session, plant, "plant_water_due", plant.last_notified_water_due)
             fired = True
 
         # Fertilizing.
@@ -90,8 +102,9 @@ async def check_due_plants(session, *, today: date | None = None) -> int:
             )
             plant.last_notified_fert_due = plant.next_fert_due
             plant.next_fert_due = _advance(
-                plant.next_fert_due, plant.fert_interval_days
+                plant.next_fert_due, plant.fert_interval_days, today=today
             )
+            await stage_due(session, plant, "plant_fert_due", plant.last_notified_fert_due)
             fired = True
 
         if fired:
@@ -114,9 +127,7 @@ async def run_plant_reminder_loop(stop: asyncio.Event) -> None:
         except Exception:  # noqa: BLE001 — the loop must survive transient failures
             logger.exception("plant reminder check failed")
         with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(
-                stop.wait(), timeout=settings.plant_reminder_poll_seconds
-            )
+            await asyncio.wait_for(stop.wait(), timeout=settings.plant_reminder_poll_seconds)
     logger.info("plant reminder loop stopped")
 
 

@@ -94,8 +94,12 @@ async def update_item(
     updates = payload.model_dump(exclude_unset=True)
     if "name" in updates and updates["name"] is not None:
         updates["name"] = _validate_name(updates["name"])
-    # Changing the expiry date (or re-activating) re-arms both reminder stages.
-    if "expire_on" in updates and updates["expire_on"] is not None:
+    # Only an actual expiry-date change re-arms both reminder stages.
+    if (
+        "expire_on" in updates
+        and updates["expire_on"] is not None
+        and updates["expire_on"] != row.expire_on
+    ):
         row.last_pre_notified_on = None
         row.last_expired_notified_on = None
     for key, value in updates.items():

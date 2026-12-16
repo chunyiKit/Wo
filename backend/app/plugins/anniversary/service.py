@@ -1,7 +1,8 @@
 """Anniversary business logic — date math (solar + lunar) + preview hook."""
 
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from lunardate import LunarDate
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,17 +16,24 @@ from app.plugins.registry import PluginPreview
 _LUNAR_MAX_YEAR = 2099
 
 
+def local_today() -> date:
+    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
+
+
 def _next_solar_occurrence(target: date, today: date) -> date:
     """Next (this-year-or-later) occurrence of `target`'s month/day, Gregorian."""
-    this_year = target.replace(year=today.year)
-    if this_year < today:
-        this_year = target.replace(year=today.year + 1)
-    return this_year
+    for year in (today.year, today.year + 1):
+        try:
+            occurrence = target.replace(year=year)
+        except ValueError:
+            # 2 月 29 日在平年落在当月最后一天，不让整份家庭列表加载失败。
+            occurrence = date(year, 2, 28)
+        if occurrence >= today:
+            return occurrence
+    raise AssertionError("unreachable")
 
 
-def _lunar_to_solar_safe(
-    year: int, month: int, day: int, is_leap: bool
-) -> date | None:
+def _lunar_to_solar_safe(year: int, month: int, day: int, is_leap: bool) -> date | None:
     """Convert a lunar (year, month, day) to Gregorian, tolerating edge cases.
 
     A future lunar year may not have the original leap month, and a lunar
@@ -53,16 +61,14 @@ def _next_lunar_occurrence(target: date, today: date) -> date | None:
     return None
 
 
-def next_occurrence(
-    target: date, today: date | None = None, *, is_lunar: bool = False
-) -> date:
+def next_occurrence(target: date, today: date | None = None, *, is_lunar: bool = False) -> date:
     """The next (today-or-later) occurrence date of the anniversary.
 
     `is_lunar=True` recurs on the lunar anniversary of `target`; otherwise on the
     Gregorian month/day. Lunar conversion outside the library's range falls back
     to the Gregorian calculation so a date is always returned.
     """
-    today = today or date.today()
+    today = today or local_today()
     if is_lunar:
         occ = _next_lunar_occurrence(target, today)
         if occ is not None:
@@ -72,7 +78,7 @@ def next_occurrence(
 
 def days_until(target: date, today: date | None = None, *, is_lunar: bool = False) -> int:
     """Days from `today` to the next occurrence of the anniversary."""
-    today = today or date.today()
+    today = today or local_today()
     return (next_occurrence(target, today, is_lunar=is_lunar) - today).days
 
 
@@ -114,7 +120,7 @@ async def preview_hook(
             color_token="anniv",
         )
 
-    today = date.today()
+    today = local_today()
 
     pinned_id = (ip.config or {}).get("anniversary_id")
     if pinned_id:

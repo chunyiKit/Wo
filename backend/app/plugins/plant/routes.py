@@ -6,7 +6,6 @@ Every route enforces family membership.
 """
 
 import contextlib
-from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -23,6 +22,7 @@ from app.core.images import validate_image
 from app.core.permissions import require_membership
 from app.core.response import ApiResponse, ok
 from app.core.storage import PresignableStorage, storage
+from app.models.plant_upload import PlantUploadBatch
 from app.plugins.plant.ai import analyze_log
 from app.plugins.plant.models import (
     DEFAULT_PLACEMENTS,
@@ -45,6 +45,7 @@ from app.plugins.plant.service import (
     build_log_read,
     build_plant_read,
     build_storage_key,
+    local_today,
 )
 from app.services.weather import (
     WeatherError,
@@ -65,16 +66,17 @@ class AdoptSuggestionRequest(BaseModel):
     fert: bool = True
 
 
-async def _load_plant(session: SessionDep, family_id: UUID, plant_id: UUID) -> Plant:
-    row = await session.get(Plant, plant_id)
-    if row is None or row.family_id != family_id:
+async def _load_plant(session: SessionDep, family_id: UUID, plant_id: UUID, *, lock=False) -> Plant:
+    stmt = select(Plant).where(Plant.id == plant_id, Plant.family_id == family_id)
+    if lock:
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    row = (await session.execute(stmt)).scalar_one_or_none()
+    if row is None:
         raise AppError(ErrorCode.NOT_FOUND, "植物不存在", status_code=404)
     return row
 
 
-async def _load_log(
-    session: SessionDep, family_id: UUID, plant_id: UUID, log_id: UUID
-) -> PlantLog:
+async def _load_log(session: SessionDep, family_id: UUID, plant_id: UUID, log_id: UUID) -> PlantLog:
     row = await session.get(PlantLog, log_id)
     if row is None or row.family_id != family_id or row.plant_id != plant_id:
         raise AppError(ErrorCode.NOT_FOUND, "记录不存在", status_code=404)
@@ -91,11 +93,7 @@ async def list_plants(
     current_user: CurrentUserDep,
 ) -> ApiResponse[list[PlantRead]]:
     await require_membership(session, current_user.id, family_id)
-    stmt = (
-        select(Plant)
-        .where(Plant.family_id == family_id)
-        .order_by(Plant.created_at.desc())
-    )
+    stmt = select(Plant).where(Plant.family_id == family_id).order_by(Plant.created_at.desc())
     rows = (await session.execute(stmt)).scalars().all()
     return ok([build_plant_read(r) for r in rows])
 
@@ -117,7 +115,7 @@ async def create_plant(
         family_id=family_id,
     )
     # Setting intervals at creation arms the reminders.
-    arm_due_dates(row, today=date.today())
+    arm_due_dates(row, today=local_today())
     session.add(row)
     await session.commit()
     await session.refresh(row)
@@ -147,18 +145,22 @@ async def update_plant(
     """Partial update. Changing a care interval re-arms (or disarms) the matching
     reminder by recomputing `next_*_due`."""
     await require_membership(session, current_user.id, family_id)
-    row = await _load_plant(session, family_id, plant_id)
+    row = await _load_plant(session, family_id, plant_id, lock=True)
     updates = payload.model_dump(exclude_unset=True)
     if "name" in updates and updates["name"] is not None:
         name = updates["name"].strip()
         if not name:
             raise AppError(ErrorCode.VALIDATION_ERROR, "名称不能为空", status_code=400)
         updates["name"] = name
-    intervals_touched = "water_interval_days" in updates or "fert_interval_days" in updates
+    changed_intervals = {
+        k
+        for k in ("water_interval_days", "fert_interval_days")
+        if k in updates and updates[k] != getattr(row, k)
+    }
     for key, value in updates.items():
         setattr(row, key, value)
-    if intervals_touched:
-        arm_due_dates(row, today=date.today())
+    if changed_intervals:
+        arm_due_dates(row, today=local_today(), fields=changed_intervals)
     session.add(row)
     await session.commit()
     await session.refresh(row)
@@ -173,19 +175,35 @@ async def delete_plant(
     current_user: CurrentUserDep,
 ) -> ApiResponse[dict]:
     await require_membership(session, current_user.id, family_id)
-    row = await _load_plant(session, family_id, plant_id)
-    # Drop all log photo blobs (best-effort) so a delete doesn't leak storage.
+    row = await _load_plant(session, family_id, plant_id, lock=True)
     logs = (
-        await session.execute(
-            select(PlantLog).where(PlantLog.plant_id == plant_id)
+        (await session.execute(select(PlantLog).where(PlantLog.plant_id == plant_id)))
+        .scalars()
+        .all()
+    )
+    batches = (
+        (
+            await session.execute(
+                select(PlantUploadBatch).where(PlantUploadBatch.plant_id == plant_id)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
+    keys = set()
+    if row.cover_storage_key:
+        keys.add(row.cover_storage_key)
     for log in logs:
         if log.photo_storage_key:
-            with contextlib.suppress(Exception):
-                await storage.delete(log.photo_storage_key)
-    await session.delete(row)  # cascades to plant_logs rows
+            keys.add(log.photo_storage_key)
+        keys.update(photo["key"] for photo in (log.photos or []) if photo.get("key"))
+    for batch in batches:
+        keys.update(photo["key"] for photo in batch.photos.values() if photo.get("key"))
+    await session.delete(row)
     await session.commit()
+    for key in keys:
+        with contextlib.suppress(Exception):
+            await storage.delete(key)
     return ok({"deleted": str(plant_id)})
 
 
@@ -217,9 +235,7 @@ async def list_logs(
     await require_membership(session, current_user.id, family_id)
     await _load_plant(session, family_id, plant_id)
     stmt = (
-        select(PlantLog)
-        .where(PlantLog.plant_id == plant_id)
-        .order_by(PlantLog.created_at.desc())
+        select(PlantLog).where(PlantLog.plant_id == plant_id).order_by(PlantLog.created_at.desc())
     )
     rows = (await session.execute(stmt)).scalars().all()
     return ok([build_log_read(r) for r in rows])
@@ -246,7 +262,7 @@ async def create_log(
     from app.core.config import settings
 
     await require_membership(session, current_user.id, family_id)
-    plant = await _load_plant(session, family_id, plant_id)
+    plant = await _load_plant(session, family_id, plant_id, lock=True)
 
     if not files:
         raise AppError(ErrorCode.INVALID_IMAGE, "至少上传一张照片", status_code=400)
@@ -330,14 +346,12 @@ async def delete_log(
     from this log, it's repointed to the latest remaining log (or cleared)."""
     await require_membership(session, current_user.id, family_id)
     log = await _load_log(session, family_id, plant_id, log_id)
-    plant = await _load_plant(session, family_id, plant_id)
+    plant = await _load_plant(session, family_id, plant_id, lock=True)
 
     keys = [p["key"] for p in (log.photos or []) if p.get("key")]
     if log.photo_storage_key and log.photo_storage_key not in keys:
         keys.append(log.photo_storage_key)
-    cover_from_this = (
-        plant.cover_storage_key is not None and plant.cover_storage_key in keys
-    )
+    cover_from_this = plant.cover_storage_key is not None and plant.cover_storage_key in keys
 
     await session.delete(log)
     await session.flush()  # so the cover-repoint query excludes the deleted log
@@ -444,21 +458,19 @@ async def adopt_suggestion(
     matching reminder. The user's explicit action — suggestions are never
     auto-applied."""
     await require_membership(session, current_user.id, family_id)
-    plant = await _load_plant(session, family_id, plant_id)
+    plant = await _load_plant(session, family_id, plant_id, lock=True)
     log = await _load_log(session, family_id, plant_id, log_id)
 
-    changed = False
+    changed_fields = set()
     if payload.water and log.ai_suggested_water_days:
         plant.water_interval_days = log.ai_suggested_water_days
-        changed = True
+        changed_fields.add("water_interval_days")
     if payload.fert and log.ai_suggested_fert_days:
         plant.fert_interval_days = log.ai_suggested_fert_days
-        changed = True
-    if not changed:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR, "没有可采纳的建议值", status_code=400
-        )
-    arm_due_dates(plant, today=date.today())
+        changed_fields.add("fert_interval_days")
+    if not changed_fields:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "没有可采纳的建议值", status_code=400)
+    arm_due_dates(plant, today=local_today(), fields=changed_fields)
     session.add(plant)
     await session.commit()
     await session.refresh(plant)

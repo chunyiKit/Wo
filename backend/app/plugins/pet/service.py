@@ -8,6 +8,7 @@ from calendar import monthrange
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -65,6 +66,10 @@ DEFAULT_RECORD_TYPES: tuple[tuple[str, str, str], ...] = (
 )
 VALID_DATA_KINDS = {"general", "weight"}
 VALID_RECURRENCE_UNITS = {"none", "day", "week", "month", "year"}
+
+
+def local_today() -> date:
+    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
 
 
 def _clean_name(value: str, label: str = "名称") -> str:
@@ -283,7 +288,7 @@ def plan_read(
     record_type: PetRecordType,
     today: date | None = None,
 ) -> CarePlanRead:
-    today = today or date.today()
+    today = today or local_today()
     return CarePlanRead(
         id=row.id,
         family_id=row.family_id,
@@ -412,7 +417,9 @@ async def update_plan(
     if updates.get("name") is not None:
         updates["name"] = _clean_name(updates["name"], "计划名称")
     type_id = updates.get("record_type_id", row.record_type_id)
-    record_type = await load_record_type(session, family_id, type_id)
+    record_type = await load_record_type(
+        session, family_id, type_id, active_only=type_id != row.record_type_id
+    )
     unit = updates.get("recurrence_unit", row.recurrence_unit)
     interval = updates.get("recurrence_interval", row.recurrence_interval)
     due = updates.get("next_due_date", row.next_due_date)
@@ -748,9 +755,20 @@ async def complete_plan(
 ) -> PetRecord:
     await require_membership(session, user.id, family_id)
     await load_active_pet(session, family_id, pet_id)
-    plan = await load_plan(session, family_id, pet_id, plan_id)
-    if not plan.active or plan.next_due_date is None:
-        raise AppError(ErrorCode.VALIDATION_ERROR, "照护计划当前不可完成", status_code=409)
+    plan = (
+        await session.execute(
+            select(PetCarePlan)
+            .where(
+                PetCarePlan.id == plan_id,
+                PetCarePlan.family_id == family_id,
+                PetCarePlan.pet_id == pet_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if plan is None:
+        raise AppError(ErrorCode.NOT_FOUND, "照护计划不存在", status_code=404)
     scheduled_due = payload.scheduled_due_date or plan.next_due_date
     existing_stmt = select(PetRecord).where(
         PetRecord.plan_id == plan.id, PetRecord.scheduled_due_date == scheduled_due
@@ -758,9 +776,13 @@ async def complete_plan(
     existing = (await session.execute(existing_stmt)).scalar_one_or_none()
     if existing:
         return existing
+    if not plan.active or plan.next_due_date is None:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "照护计划当前不可完成", status_code=409)
+    if scheduled_due != plan.next_due_date:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "计划日期已变化，请刷新后重试", status_code=409)
     record_type = await load_record_type(session, family_id, plan.record_type_id, active_only=False)
     _validate_weight(record_type, payload.weight_kg)
-    occurred_on = payload.occurred_on or date.today()
+    occurred_on = payload.occurred_on or local_today()
     next_due = payload.next_due_date_override
     if next_due is None:
         next_due = advance_date(occurred_on, plan.recurrence_unit, plan.recurrence_interval)
@@ -908,7 +930,7 @@ async def dashboard(
     await require_membership(session, user.id, family_id)
     pet = await load_active_pet(session, family_id, pet_id)
     plans, types = await list_plans(session, family_id, pet_id, user, active=True)
-    today = date.today()
+    today = local_today()
     today_rows = [p for p in plans if p.next_due_date and p.next_due_date <= today]
     upcoming_rows = [p for p in plans if p.next_due_date and p.next_due_date > today]
     records, cursor, _total = await record_page(session, family_id, pet_id, user, limit=20)
@@ -965,7 +987,7 @@ async def preview_hook(
     )
     if plan and plan.next_due_date:
         pet = pet_by_id[plan.pet_id]
-        days = (plan.next_due_date - date.today()).days
+        days = (plan.next_due_date - local_today()).days
         if days < 0:
             secondary = f"已逾期 {-days} 天"
             tone = "danger"

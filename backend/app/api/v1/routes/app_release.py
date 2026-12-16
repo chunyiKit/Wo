@@ -11,10 +11,8 @@ There is exactly one published release at a time (see `services.app_release`).
 monotonically increasing int. The client compares it against its own build
 number to decide whether an update is available.
 
-In **COS mode**, `/version`'s `download_url` is the full COS public URL so the
-app downloads directly from `<bucket>.cos.<region>.myqcloud.com`, offloading
-bandwidth from this CVM. `/app/download` is kept as a 302-redirect tombstone
-for any old client still hitting the relative path.
+`download_url` 始终返回稳定的后端下载入口；COS 模式在实际下载时生成
+一小时有效的签名链接并 302 跳转，文件传输仍由 COS 承担。
 """
 
 from typing import Annotated
@@ -47,15 +45,7 @@ class ReleaseRead(BaseModel):
 
 
 def _resolve_download_url(m: release_service.ReleaseManifest) -> str:
-    """Pick the URL clients should download from for this release.
-
-    COS-mode releases hand back the full COS public URL so the app bypasses
-    this server entirely. Local-mode releases keep returning the relative
-    `/api/v1/app/download` path (the app prepends its `baseUrl`), matching
-    pre-COS behaviour for dev/tests and any legacy on-disk release.
-    """
-    if m.cos_url:
-        return m.cos_url
+    """点击下载时再签名，避免更新弹窗久置后使用过期链接。"""
     return f"/api/v1/app/download?v={m.version_code}"
 
 
@@ -83,20 +73,19 @@ async def download_apk() -> FileResponse | RedirectResponse:
     """Fetch the published APK.
 
     - Local-mode release: stream the on-disk APK directly (legacy path).
-    - COS-mode release: 302-redirect to the COS public URL. We keep this
-      endpoint instead of just removing it because already-installed old
-      clients have the relative URL baked in — they need a working path until
-      they upgrade past the COS cutover.
+    - COS 模式：动态签名后 302 跳转，旧版客户端也可使用此入口。
 
     `?v=` is just a cache-buster, ignored here.
     """
     manifest = release_service.get_manifest()
     if manifest is None:
         raise AppError(ErrorCode.NOT_FOUND, "尚无可用更新", status_code=404)
-    if manifest.cos_url:
-        # 302 (not 301) — we want clients to keep asking us, so future
-        # republishes / config changes can move the target.
-        return RedirectResponse(manifest.cos_url, status_code=302)
+    if manifest.storage == "cos" or manifest.cos_url:
+        return RedirectResponse(
+            release_service.presigned_download_url(manifest),
+            status_code=302,
+            headers={"Cache-Control": "no-store"},
+        )
 
     path = release_service.apk_path_for_download()
     if path is None:

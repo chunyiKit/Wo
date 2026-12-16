@@ -5,9 +5,10 @@ The dashboard is the heart of the plugin (requirements 6 & 7). All money is
 measured against and how the monthly surplus is composed.
 """
 
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_CEILING, Decimal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +33,10 @@ ACCOUNTING_PLUGIN_ID = "accounting"
 RETIREMENT_PLUGIN_ID = "retirement"
 _ZERO = Decimal("0")
 _CENT = Decimal("0.01")
+
+
+def local_today() -> date:
+    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
 
 
 def prev_month(year: int, month: int) -> tuple[int, int]:
@@ -143,7 +148,7 @@ async def compute_dashboard(
 
     `today` is injectable so tests stay deterministic.
     """
-    today = today or date.today()
+    today = today or local_today()
 
     accounts = await get_accounts(session, family_id)
     debts = await get_active_debts(session, family_id)

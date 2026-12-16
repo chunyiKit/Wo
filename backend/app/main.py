@@ -28,10 +28,17 @@ from app.plugins.chat.push import run_chat_push_dispatcher
 from app.plugins.expiry.reminders import run_expiry_reminder_loop
 from app.plugins.pet.reminders import run_pet_reminder_loop
 from app.plugins.plant.reminders import run_plant_reminder_loop
+from app.plugins.plant.uploads import run_upload_cleanup
 from app.plugins.retirement.reminders import run_retirement_loop
 from app.plugins.stock.reminders import run_stock_weekly_loop
 from app.plugins.subscription.reminders import run_subscription_reminder_loop
 from app.plugins.wealth.reminders import run_wealth_sync_loop
+from app.services.anniversary_wechat import run_wechat_subscribe_loop
+from app.services.calendar_wechat import run_calendar_wechat_loop
+from app.services.chore_wechat import run_chore_wechat_loop
+from app.services.expiry_wechat import run_expiry_wechat_loop
+from app.services.pet_wechat import run_pet_wechat_loop
+from app.services.plant_wechat import run_plant_wechat_loop
 from app.services.push_dispatcher import run_push_dispatcher
 
 
@@ -44,10 +51,18 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # single stop event shuts them all down cleanly on app teardown.
     stop = asyncio.Event()
     tasks: list[asyncio.Task[None]] = []
+    if settings.wechat_subscribe_enabled:
+        tasks.append(asyncio.create_task(run_wechat_subscribe_loop(stop)))
+        tasks.append(asyncio.create_task(run_chore_wechat_loop(stop)))
+        tasks.append(asyncio.create_task(run_calendar_wechat_loop(stop)))
+        tasks.append(asyncio.create_task(run_expiry_wechat_loop(stop)))
+        tasks.append(asyncio.create_task(run_pet_wechat_loop(stop)))
+        tasks.append(asyncio.create_task(run_plant_wechat_loop(stop)))
     if settings.push_enabled:
         tasks.append(asyncio.create_task(run_push_dispatcher(stop)))
         tasks.append(asyncio.create_task(run_chat_push_dispatcher(stop)))
     tasks.append(asyncio.create_task(run_chat_cleanup_loop(stop)))
+    tasks.append(asyncio.create_task(run_upload_cleanup(stop)))
     if settings.anniversary_reminder_enabled:
         tasks.append(asyncio.create_task(run_anniversary_reminder_loop(stop)))
     if settings.accounting_monthly_notice_enabled:
