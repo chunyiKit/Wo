@@ -52,6 +52,7 @@ def _request_json(
     token: str,
     payload: dict[str, Any] | None = None,
     ssl_ctx: ssl.SSLContext | None = None,
+    no_proxy: bool = False,
     timeout: float = 30.0,
 ) -> dict[str, Any]:
     headers = {
@@ -63,9 +64,16 @@ def _request_json(
         headers["Content-Type"] = "application/json"
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
+    handlers: list[urllib.request.BaseHandler] = []
+    if no_proxy:
+        handlers.append(urllib.request.ProxyHandler({}))
+    if ssl_ctx is not None:
+        handlers.append(urllib.request.HTTPSHandler(context=ssl_ctx))
+    opener = urllib.request.build_opener(*handlers)
+
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, context=ssl_ctx, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8")
             return json.loads(raw)
     except urllib.error.HTTPError as exc:
@@ -114,6 +122,12 @@ def main() -> None:
         help="可选：自签 CA 证书路径（如 assets/certs/wo_ca.crt）",
     )
     parser.add_argument("--insecure", action="store_true", help="跳过 TLS 证书校验（仅调试用）")
+    parser.add_argument(
+        "--no-proxy",
+        action="store_true",
+        default=os.environ.get("WO_WEALTH_NO_PROXY", "") in ("1", "true", "TRUE"),
+        help="直连后端，忽略系统 HTTP(S)_PROXY 代理（国内直连服务器推荐开启）",
+    )
 
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -133,7 +147,9 @@ def main() -> None:
     prefix = f"{base_url}/api/v1/families/{family_id}/plugins/wealth/agent"
 
     if args.cmd == "pull-snapshot":
-        envelope = _request_json("GET", f"{prefix}/snapshot", token=token, ssl_ctx=ssl_ctx)
+        envelope = _request_json(
+            "GET", f"{prefix}/snapshot", token=token, ssl_ctx=ssl_ctx, no_proxy=args.no_proxy
+        )
         pretty = json.dumps(envelope.get("data"), ensure_ascii=False, indent=2)
         if args.output:
             Path(args.output).write_text(pretty + "\n", encoding="utf-8")
@@ -145,7 +161,12 @@ def main() -> None:
     if args.cmd == "push-metrics":
         payload = _load_json_input(args.file)
         envelope = _request_json(
-            "POST", f"{prefix}/watchlist-metrics", token=token, payload=payload, ssl_ctx=ssl_ctx
+            "POST",
+            f"{prefix}/watchlist-metrics",
+            token=token,
+            payload=payload,
+            ssl_ctx=ssl_ctx,
+            no_proxy=args.no_proxy,
         )
         items = envelope.get("data") or []
         print(f"已更新 {len(items)} 条观察清单估值信号")
@@ -156,7 +177,12 @@ def main() -> None:
         if args.no_notify:
             payload["notify"] = False
         envelope = _request_json(
-            "POST", f"{prefix}/briefings", token=token, payload=payload, ssl_ctx=ssl_ctx
+            "POST",
+            f"{prefix}/briefings",
+            token=token,
+            payload=payload,
+            ssl_ctx=ssl_ctx,
+            no_proxy=args.no_proxy,
         )
         data = envelope.get("data") or {}
         print(f"已推送研报：{data.get('title')} (id={data.get('id')})")
