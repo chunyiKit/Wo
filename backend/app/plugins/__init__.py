@@ -26,6 +26,7 @@ from app.plugins import (  # noqa: F401
     stock,
     subscription,
     travel,
+    wealth,
 )
 from app.plugins.registry import registry  # noqa: F401  re-export for convenience
 

@@ -31,6 +31,7 @@ from app.plugins.plant.reminders import run_plant_reminder_loop
 from app.plugins.retirement.reminders import run_retirement_loop
 from app.plugins.stock.reminders import run_stock_weekly_loop
 from app.plugins.subscription.reminders import run_subscription_reminder_loop
+from app.plugins.wealth.reminders import run_wealth_sync_loop
 from app.services.push_dispatcher import run_push_dispatcher
 
 
@@ -65,6 +66,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks.append(asyncio.create_task(run_retirement_loop(stop)))
     if settings.expiry_reminder_enabled:
         tasks.append(asyncio.create_task(run_expiry_reminder_loop(stop)))
+    if settings.wealth_sync_enabled:
+        tasks.append(asyncio.create_task(run_wealth_sync_loop(stop)))
 
     try:
         yield
