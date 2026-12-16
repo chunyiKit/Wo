@@ -2369,7 +2369,7 @@ class WoApi {
         'channel': channel,
         'share_class': shareClass,
         'bucket': bucket,
-        if (ownerLabel != null && ownerLabel!.isNotEmpty)
+        if (ownerLabel != null && ownerLabel.isNotEmpty)
           'owner_label': ownerLabel,
         'market_value': marketValue,
         'holding_pnl': holdingPnl,
