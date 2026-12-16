@@ -39,6 +39,7 @@ ColorToken = Literal[
     "retire",
     "expiry",
     "travel",
+    "wealth",
     "accent",
 ]
 # Optional emphasis applied to a card's `secondary` text. None = normal color.

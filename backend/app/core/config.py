@@ -167,6 +167,17 @@ class Settings(BaseSettings):
     expiry_reminder_enabled: bool = False
     expiry_reminder_poll_seconds: float = 3600.0
 
+    # ---- Wealth (家庭理财) market valuation sync & agent bridge ------------
+    # Background loop refreshing ETF quotes & index valuations on China mainland
+    # public endpoints and emitting deep-green / QDII-premium alerts. Off by
+    # default in dev/tests.
+    wealth_sync_enabled: bool = False
+    wealth_sync_poll_seconds: float = 3600.0
+    wealth_market_timeout_seconds: float = 12.0
+    # Shared secret guarding external Antigravity agent snapshot/briefing sync
+    # endpoints (`X-Wealth-Agent-Token`). Empty = external sync disabled (403).
+    wealth_agent_token: str = ""
+
     # ---- AI (generic LLM access for plugins) ------------------------------
     # AI model config is now stored PER FAMILY (see app.services.ai_config and
     # the family_ai_models table) and configured in-app under
