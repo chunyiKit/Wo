@@ -80,6 +80,9 @@ class WoTokens {
   // 旅行：远山青绿,与暖橙互补;travelInk 用于地图上去过城市的强调点/文字。
   static const travelLight = Color(0xFFCBDAD2);
   static const travelDark = Color(0xFF2D2B22);
+  // 家庭理财：沉稳的青铜橄榄，与记账（暖金）和退休倒计时（海松青）相呼应又拉开层次。
+  static const wealthLight = Color(0xFFD5DBBE);
+  static const wealthDark = Color(0xFF2B2D20);
   static const travelInkLight = Color(0xFF3E7A66);
   static const travelInkDark = Color(0xFF8FC4AE);
   static const memoryInkLight = Color(0xFF8B5A3C);
@@ -147,6 +150,7 @@ class WoColors extends ThemeExtension<WoColors> {
     required this.expiry,
     required this.travel,
     required this.travelInk,
+    required this.wealth,
     required this.warning,
     required this.danger,
   });
@@ -179,6 +183,7 @@ class WoColors extends ThemeExtension<WoColors> {
   final Color expiry;
   final Color travel;
   final Color travelInk;
+  final Color wealth;
   final Color warning;
   final Color danger;
 
@@ -209,6 +214,7 @@ class WoColors extends ThemeExtension<WoColors> {
     expiry: WoTokens.expiryLight,
     travel: WoTokens.travelLight,
     travelInk: WoTokens.travelInkLight,
+    wealth: WoTokens.wealthLight,
     warning: WoTokens.warningLight,
     danger: WoTokens.dangerLight,
   );
@@ -240,6 +246,7 @@ class WoColors extends ThemeExtension<WoColors> {
     expiry: WoTokens.expiryDark,
     travel: WoTokens.travelDark,
     travelInk: WoTokens.travelInkDark,
+    wealth: WoTokens.wealthDark,
     warning: WoTokens.warningDark,
     danger: WoTokens.dangerDark,
   );
@@ -272,6 +279,7 @@ class WoColors extends ThemeExtension<WoColors> {
     Color? expiry,
     Color? travel,
     Color? travelInk,
+    Color? wealth,
     Color? warning,
     Color? danger,
   }) {
@@ -302,6 +310,7 @@ class WoColors extends ThemeExtension<WoColors> {
       expiry: expiry ?? this.expiry,
       travel: travel ?? this.travel,
       travelInk: travelInk ?? this.travelInk,
+      wealth: wealth ?? this.wealth,
       warning: warning ?? this.warning,
       danger: danger ?? this.danger,
     );
@@ -337,6 +346,7 @@ class WoColors extends ThemeExtension<WoColors> {
       expiry: Color.lerp(expiry, other.expiry, t)!,
       travel: Color.lerp(travel, other.travel, t)!,
       travelInk: Color.lerp(travelInk, other.travelInk, t)!,
+      wealth: Color.lerp(wealth, other.wealth, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
       danger: Color.lerp(danger, other.danger, t)!,
     );

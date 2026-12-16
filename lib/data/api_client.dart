@@ -135,17 +135,21 @@ class ApiClient {
     required String filename,
     String field = 'file',
     Map<String, String>? fields,
+    Duration? timeout,
   }) =>
-      _send(() async {
-        final req = http.MultipartRequest('POST', _uri(path));
-        req.headers.addAll(_authHeaders);
-        req.headers['Accept'] = 'application/json';
-        if (fields != null) req.fields.addAll(fields);
-        req.files.add(
-          http.MultipartFile.fromBytes(field, bytes, filename: filename),
-        );
-        return http.Response.fromStream(await req.send());
-      });
+      _send(
+        () async {
+          final req = http.MultipartRequest('POST', _uri(path));
+          req.headers.addAll(_authHeaders);
+          req.headers['Accept'] = 'application/json';
+          if (fields != null) req.fields.addAll(fields);
+          req.files.add(
+            http.MultipartFile.fromBytes(field, bytes, filename: filename),
+          );
+          return http.Response.fromStream(await req.send());
+        },
+        timeout: timeout,
+      );
 
   /// 上传多个文件（multipart/form-data，同一 [field] 多个部分）。后端用
   /// `list[UploadFile]` 接收。[filesData] 每项为 (bytes, filename)。
@@ -154,19 +158,23 @@ class ApiClient {
     required List<(List<int>, String)> filesData,
     String field = 'files',
     Map<String, String>? fields,
+    Duration? timeout,
   }) =>
-      _send(() async {
-        final req = http.MultipartRequest('POST', _uri(path));
-        req.headers.addAll(_authHeaders);
-        req.headers['Accept'] = 'application/json';
-        if (fields != null) req.fields.addAll(fields);
-        for (final (bytes, filename) in filesData) {
-          req.files.add(
-            http.MultipartFile.fromBytes(field, bytes, filename: filename),
-          );
-        }
-        return http.Response.fromStream(await req.send());
-      });
+      _send(
+        () async {
+          final req = http.MultipartRequest('POST', _uri(path));
+          req.headers.addAll(_authHeaders);
+          req.headers['Accept'] = 'application/json';
+          if (fields != null) req.fields.addAll(fields);
+          for (final (bytes, filename) in filesData) {
+            req.files.add(
+              http.MultipartFile.fromBytes(field, bytes, filename: filename),
+            );
+          }
+          return http.Response.fromStream(await req.send());
+        },
+        timeout: timeout,
+      );
 
   String? _encode(Object? body) => body == null ? null : jsonEncode(body);
 

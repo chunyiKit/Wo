@@ -2289,6 +2289,328 @@ class WoApi {
         '/families/$familyId/plugins/pet/records/$recordId/attachments/$attachmentId',
       );
 
+  // ── 家庭理财（wealth）────────────────────────────────────────────────────
+
+  Future<WealthDashboard> wealthDashboard(String familyId) async =>
+      WealthDashboard.fromJson(
+        await _client.get('/families/$familyId/plugins/wealth/dashboard')
+            as Map<String, dynamic>,
+      );
+
+  Future<WealthConfig> wealthConfig(String familyId) async =>
+      WealthConfig.fromJson(
+        await _client.get('/families/$familyId/plugins/wealth/config')
+            as Map<String, dynamic>,
+      );
+
+  Future<WealthConfig> updateWealthConfig(
+    String familyId, {
+    double? emergencyFundTarget,
+    int? livingExpenseMonths,
+    double? monthlyInvestRatio,
+    double? rebalanceDriftPct,
+    double? qdiiMaxPremiumPct,
+    List<WealthBucketTarget>? targetAllocations,
+    WealthValuationThresholds? valuationThresholds,
+  }) async {
+    final data = await _client.put(
+      '/families/$familyId/plugins/wealth/config',
+      body: {
+        if (emergencyFundTarget != null)
+          'emergency_fund_target': emergencyFundTarget,
+        if (livingExpenseMonths != null)
+          'living_expense_months': livingExpenseMonths,
+        if (monthlyInvestRatio != null)
+          'monthly_invest_ratio': monthlyInvestRatio,
+        if (rebalanceDriftPct != null)
+          'rebalance_drift_pct': rebalanceDriftPct,
+        if (qdiiMaxPremiumPct != null)
+          'qdii_max_premium_pct': qdiiMaxPremiumPct,
+        if (targetAllocations != null)
+          'target_allocations':
+              targetAllocations.map((b) => b.toJson()).toList(),
+        if (valuationThresholds != null)
+          'valuation_thresholds': valuationThresholds.toJson(),
+      },
+    );
+    return WealthConfig.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<List<WealthHolding>> wealthHoldings(String familyId) async {
+    final data =
+        await _client.get('/families/$familyId/plugins/wealth/holdings')
+            as List;
+    return data
+        .map((e) => WealthHolding.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<WealthHolding> createWealthHolding(
+    String familyId, {
+    required String name,
+    String? code,
+    required String channel,
+    required String shareClass,
+    required String bucket,
+    String? ownerLabel,
+    required double marketValue,
+    required double holdingPnl,
+    double? shares,
+    double? unitCost,
+    double? currentPrice,
+    String? exitTargetNote,
+    bool autoDcaActive = false,
+  }) async {
+    final data = await _client.post(
+      '/families/$familyId/plugins/wealth/holdings',
+      body: {
+        'name': name,
+        if (code != null && code.isNotEmpty) 'code': code,
+        'channel': channel,
+        'share_class': shareClass,
+        'bucket': bucket,
+        if (ownerLabel != null && ownerLabel!.isNotEmpty)
+          'owner_label': ownerLabel,
+        'market_value': marketValue,
+        'holding_pnl': holdingPnl,
+        if (shares != null) 'shares': shares,
+        if (unitCost != null) 'unit_cost': unitCost,
+        if (currentPrice != null) 'current_price': currentPrice,
+        if (exitTargetNote != null && exitTargetNote.isNotEmpty)
+          'exit_target_note': exitTargetNote,
+        'auto_dca_active': autoDcaActive,
+      },
+    );
+    return WealthHolding.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<WealthHolding> updateWealthHolding(
+    String familyId,
+    String id, {
+    required String name,
+    String? code,
+    required String channel,
+    required String shareClass,
+    required String bucket,
+    String? ownerLabel,
+    required double marketValue,
+    required double holdingPnl,
+    double? shares,
+    double? unitCost,
+    double? currentPrice,
+    String? exitTargetNote,
+    required bool autoDcaActive,
+  }) async {
+    final data = await _client.put(
+      '/families/$familyId/plugins/wealth/holdings/$id',
+      body: {
+        'name': name,
+        'code': code,
+        'channel': channel,
+        'share_class': shareClass,
+        'bucket': bucket,
+        'owner_label': ownerLabel,
+        'market_value': marketValue,
+        'holding_pnl': holdingPnl,
+        'shares': shares,
+        'unit_cost': unitCost,
+        'current_price': currentPrice,
+        'exit_target_note': exitTargetNote,
+        'auto_dca_active': autoDcaActive,
+      },
+    );
+    return WealthHolding.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteWealthHolding(String familyId, String id) =>
+      _client.delete('/families/$familyId/plugins/wealth/holdings/$id');
+
+  Future<WealthHoldingScanResult> scanWealthHoldings(
+    String familyId, {
+    required List<List<int>> images,
+  }) async {
+    final filesData = [
+      for (var i = 0; i < images.length; i++)
+        (images[i], 'holding_${i + 1}.jpg'),
+    ];
+    final data = await _client.uploadFiles(
+      '/families/$familyId/plugins/wealth/holdings/scan',
+      filesData: filesData,
+      field: 'files',
+      timeout: const Duration(seconds: 150),
+    );
+    return WealthHoldingScanResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<WealthBatchUpsertResult> batchUpsertWealthHoldings(
+    String familyId,
+    List<WealthHoldingScanDraft> drafts,
+  ) async {
+    final data = await _client.post(
+      '/families/$familyId/plugins/wealth/holdings/batch-upsert',
+      body: {'items': drafts.map((d) => d.toUpsertJson()).toList()},
+    );
+    return WealthBatchUpsertResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<List<WealthWatchItem>> wealthWatchlist(String familyId) async {
+    final data =
+        await _client.get('/families/$familyId/plugins/wealth/watchlist')
+            as List;
+    return data
+        .map((e) => WealthWatchItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<WealthWatchItem> createWealthWatchItem(
+    String familyId, {
+    required String code,
+    required String name,
+    required String bucket,
+    required String valuationKind,
+    String? indexCode,
+    double? pe,
+    double? pePercentile10y,
+    double? pb,
+    double? pbPercentile10y,
+    double? dividendYield,
+    double? erpPercentile10y,
+    double? qdiiPremiumPct,
+  }) async {
+    final data = await _client.post(
+      '/families/$familyId/plugins/wealth/watchlist',
+      body: {
+        'code': code,
+        'name': name,
+        'bucket': bucket,
+        'valuation_kind': valuationKind,
+        if (indexCode != null && indexCode.isNotEmpty) 'index_code': indexCode,
+        if (pe != null) 'pe': pe,
+        if (pePercentile10y != null) 'pe_percentile_10y': pePercentile10y,
+        if (pb != null) 'pb': pb,
+        if (pbPercentile10y != null) 'pb_percentile_10y': pbPercentile10y,
+        if (dividendYield != null) 'dividend_yield': dividendYield,
+        if (erpPercentile10y != null) 'erp_percentile_10y': erpPercentile10y,
+        if (qdiiPremiumPct != null) 'qdii_premium_pct': qdiiPremiumPct,
+      },
+    );
+    return WealthWatchItem.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<WealthWatchItem> updateWealthWatchItem(
+    String familyId,
+    String id, {
+    String? name,
+    String? bucket,
+    String? valuationKind,
+    double? pe,
+    double? pePercentile10y,
+    double? pb,
+    double? pbPercentile10y,
+    double? dividendYield,
+    double? erpPercentile10y,
+    double? ma250DeviationPct,
+    double? qdiiPremiumPct,
+  }) async {
+    final data = await _client.put(
+      '/families/$familyId/plugins/wealth/watchlist/$id',
+      body: {
+        if (name != null) 'name': name,
+        if (bucket != null) 'bucket': bucket,
+        if (valuationKind != null) 'valuation_kind': valuationKind,
+        if (pe != null) 'pe': pe,
+        if (pePercentile10y != null) 'pe_percentile_10y': pePercentile10y,
+        if (pb != null) 'pb': pb,
+        if (pbPercentile10y != null) 'pb_percentile_10y': pbPercentile10y,
+        if (dividendYield != null) 'dividend_yield': dividendYield,
+        if (erpPercentile10y != null) 'erp_percentile_10y': erpPercentile10y,
+        if (ma250DeviationPct != null)
+          'ma250_deviation_pct': ma250DeviationPct,
+        if (qdiiPremiumPct != null) 'qdii_premium_pct': qdiiPremiumPct,
+        'data_source': 'manual',
+      },
+    );
+    return WealthWatchItem.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteWealthWatchItem(String familyId, String id) =>
+      _client.delete('/families/$familyId/plugins/wealth/watchlist/$id');
+
+  Future<List<WealthWatchItem>> refreshWealthWatchlist(String familyId) async {
+    final data = await _client.post(
+      '/families/$familyId/plugins/wealth/watchlist/refresh',
+      timeout: const Duration(seconds: 45),
+    ) as List;
+    return data
+        .map((e) => WealthWatchItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<WealthBriefing>> wealthBriefings(
+    String familyId, {
+    int limit = 30,
+  }) async {
+    final data = await _client.get(
+      '/families/$familyId/plugins/wealth/briefings',
+      query: {'limit': limit},
+    ) as List;
+    return data
+        .map((e) => WealthBriefing.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<WealthBriefing> generateWealthBriefing(String familyId) async =>
+      WealthBriefing.fromJson(
+        await _client.post(
+          '/families/$familyId/plugins/wealth/briefings/generate',
+          timeout: const Duration(seconds: 150),
+        ) as Map<String, dynamic>,
+      );
+
+  Future<void> deleteWealthBriefing(String familyId, String id) =>
+      _client.delete('/families/$familyId/plugins/wealth/briefings/$id');
+
+  Future<List<WealthDecision>> wealthDecisions(
+    String familyId, {
+    int limit = 60,
+  }) async {
+    final data = await _client.get(
+      '/families/$familyId/plugins/wealth/decisions',
+      query: {'limit': limit},
+    ) as List;
+    return data
+        .map((e) => WealthDecision.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<WealthDecision> createWealthDecision(
+    String familyId, {
+    String? briefingId,
+    String? holdingId,
+    required String actionType,
+    required String targetName,
+    required double amount,
+    required String rationale,
+    String? snapshotSignal,
+  }) async {
+    final data = await _client.post(
+      '/families/$familyId/plugins/wealth/decisions',
+      body: {
+        if (briefingId != null) 'briefing_id': briefingId,
+        if (holdingId != null) 'holding_id': holdingId,
+        'action_type': actionType,
+        'target_name': targetName,
+        'amount': amount,
+        'rationale': rationale,
+        if (snapshotSignal != null) 'snapshot_signal': snapshotSignal,
+      },
+    );
+    return WealthDecision.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteWealthDecision(String familyId, String id) =>
+      _client.delete('/families/$familyId/plugins/wealth/decisions/$id');
+
   static String _formatDate(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
