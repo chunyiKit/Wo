@@ -690,23 +690,68 @@ def evaluate_holding_alerts(
         )
 
         # 1. Valuation overheat phased take-profit on core holdings.
+        # Distinguish QDII exchange-premium red light from true index valuation overheat,
+        # and never tell an underwater holding to "take profit".
+        is_qdii_premium_only = (
+            matched_watch is not None
+            and matched_watch.valuation_kind == "qdii_index"
+            and matched_watch.qdii_premium_pct is not None
+            and matched_watch.qdii_premium_pct > Decimal("2.50")
+            and (matched_watch.pe_percentile_10y is None or matched_watch.pe_percentile_10y < Decimal("75"))
+        )
         if h.bucket not in SPECIAL_BUCKETS and sig == "red":
-            take_profit_buckets.add(h.bucket)
-            alerts.append(
-                HoldingAlertRead(
-                    kind="valuation_take_profit",
-                    severity="success",
-                    holding_id=h.id,
-                    holding_name=h.name,
-                    bucket=h.bucket,
-                    pnl_pct=pnl_pct,
-                    fundamental_status=status,
-                    title=f"「{h.name}」估值进入高估红灯区，触发阶梯止盈",
-                    detail=f"对应指数估值已处于历史高位（红灯）。{note_suffix}".strip(),
-                    suggested_action="建议按纪律先分批止盈 25% 落袋转入稳健固收底仓，保留底仓防卖飞。",
+            if is_qdii_premium_only:
+                prem = matched_watch.qdii_premium_pct  # type: ignore[union-attr]
+                if pnl_pct is not None and pnl_pct > _ZERO:
+                    take_profit_buckets.add(h.bucket)
+                    alerts.append(
+                        HoldingAlertRead(
+                            kind="valuation_take_profit",
+                            severity="success",
+                            holding_id=h.id,
+                            holding_name=h.name,
+                            bucket=h.bucket,
+                            pnl_pct=pnl_pct,
+                            fundamental_status=status,
+                            title=f"「{h.name}」场内溢价高达 +{prem:.1f}%，可趁高溢价分批止盈",
+                            detail=f"当前浮盈 {pnl_pct:+.1f}% 且场内溢价显著偏高，严禁加仓。{note_suffix}".strip(),
+                            suggested_action="可趁高溢价小幅止盈 20%~25% 落袋，或待溢价回落后换回场外低费率份额。",
+                        )
+                    )
+                else:
+                    alerts.append(
+                        HoldingAlertRead(
+                            kind="drawdown_checkup",
+                            severity="warning",
+                            holding_id=h.id,
+                            holding_name=h.name,
+                            bucket=h.bucket,
+                            pnl_pct=pnl_pct,
+                            fundamental_status=status,
+                            title=f"「{h.name}」场内高溢价（+{prem:.1f}%），严禁场内加仓",
+                            detail=f"红灯由场内 QDII 溢价过高触发，当前尚未盈利，不建议盲目止盈或割肉。{note_suffix}".strip(),
+                            suggested_action="严禁在场内溢价高于 2.5% 时追买；暂按原仓位持有，待溢价回落或改用场外限额慢投。",
+                        )
+                    )
+                continue
+
+            if pnl_pct is None or pnl_pct > _ZERO:
+                take_profit_buckets.add(h.bucket)
+                alerts.append(
+                    HoldingAlertRead(
+                        kind="valuation_take_profit",
+                        severity="success",
+                        holding_id=h.id,
+                        holding_name=h.name,
+                        bucket=h.bucket,
+                        pnl_pct=pnl_pct,
+                        fundamental_status=status,
+                        title=f"「{h.name}」估值进入高估红灯区，触发阶梯止盈",
+                        detail=f"对应指数估值已处于历史高位（红灯）。{note_suffix}".strip(),
+                        suggested_action="建议按纪律先分批止盈 25% 落袋转入稳健固收底仓，保留底仓防卖飞。",
+                    )
                 )
-            )
-            continue
+                continue
 
         # 2. Target gain take-profit (checked against valuation & fundamentals).
         if tp is not None and pnl_pct is not None and pnl_pct >= tp:
@@ -788,6 +833,21 @@ def evaluate_holding_alerts(
                         title=f"「{h.name}」触及风控线（{pnl_pct:+.1f}%），基本面待观察",
                         detail=f"已达风控警戒线 {sl:.1f}%，当前基本面为「观察」。{note_suffix}".strip(),
                         suggested_action="暂停一切补仓动作，等待下期基本面复盘确认后再决定继续持有或分批减仓。",
+                    )
+                )
+            elif h.bucket == LEGACY_EXIT_BUCKET:
+                alerts.append(
+                    HoldingAlertRead(
+                        kind="drawdown_checkup",
+                        severity="warning",
+                        holding_id=h.id,
+                        holding_name=h.name,
+                        bucket=h.bucket,
+                        pnl_pct=pnl_pct,
+                        fundamental_status=status,
+                        title=f"旧仓「{h.name}」触及风控线（{pnl_pct:+.1f}%），严禁补仓摊平",
+                        detail=f"该标的位于「旧仓过渡清理区」，已达警戒线 {sl:.1f}%，但底层基本面尚未恶化。{note_suffix}".strip(),
+                        suggested_action="严禁加仓摊平！保持不动，耐心等待行业轮动反弹窗口分批退出，置换至核心宽基或固收。",
                     )
                 )
             else:

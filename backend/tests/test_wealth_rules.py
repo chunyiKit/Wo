@@ -244,3 +244,42 @@ def test_fundamental_aware_take_profit_and_stop_loss_alerts() -> None:
 
     assert by_name["红利低波ETF"].kind == "take_profit"
     assert by_name["红利低波ETF"].severity == "success"
+
+
+def test_qdii_premium_underwater_and_legacy_drawdown_wording() -> None:
+    qdii_underwater = _holding(
+        name="标普500ETF博时",
+        code="513500",
+        bucket="overseas_broad",
+        market_value="15066.00",
+        holding_pnl="-774.14",
+        fundamental_status="healthy",
+    )
+    legacy_dip = _holding(
+        name="天弘恒生科技ETF联接(QDII)C",
+        bucket=LEGACY_EXIT_BUCKET,
+        market_value="19695.06",
+        holding_pnl="-7604.94",
+        fundamental_status="healthy",
+    )
+    watch_sp = WealthWatchItem(
+        family_id=uuid4(),
+        code="513500",
+        name="标普500ETF",
+        bucket="overseas_broad",
+        valuation_kind="qdii_index",
+        qdii_premium_pct=Decimal("14.00"),
+        signal_level="red",
+    )
+    alerts = rules.evaluate_holding_alerts(
+        holdings=[qdii_underwater, legacy_dip],
+        watch_items=[watch_sp],
+        buckets=[],
+    )
+    by_name = {a.holding_name: a for a in alerts}
+    # Underwater QDII with high premium must warn against buying at premium, NOT tell user to take profit.
+    assert by_name["标普500ETF博时"].kind == "drawdown_checkup"
+    assert "严禁场内加仓" in by_name["标普500ETF博时"].title
+    # Legacy exit holding must tell user NEVER to DCA / average down.
+    assert by_name["天弘恒生科技ETF联接(QDII)C"].kind == "drawdown_checkup"
+    assert "严禁加仓摊平" in by_name["天弘恒生科技ETF联接(QDII)C"].suggested_action
