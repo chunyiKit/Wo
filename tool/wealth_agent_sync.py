@@ -10,6 +10,11 @@ or via `/schedule` — to:
      backend watchlist.
   3. `push-briefing`: upload the structured macro/news AI briefing to the
      backend database and trigger the phone's JPush notification.
+  4. `record-trade`: atomically apply a buy/dca/sell trade reported via chat
+     into holdings AND write a linked decision log entry.
+  5. `push-fundamentals`: batch-update per-holding fundamental status/notes
+     and take-profit / stop-loss thresholds.
+  6. `fix-holdings`: apply targeted data-hygiene corrections to holdings.
 
 Environment variables (can be overridden via CLI flags):
   WO_WEALTH_BASE_URL     e.g. https://wo.example.com
@@ -111,7 +116,10 @@ def _load_json_input(file_arg: str) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Wo 家庭理财 Mac Antigravity 同步工具（pull-snapshot / push-metrics / push-briefing）"
+        description=(
+            "Wo 家庭理财 Mac Antigravity 同步工具"
+            "（pull-snapshot / push-metrics / push-briefing / record-trade / push-fundamentals / fix-holdings）"
+        )
     )
     parser.add_argument("--base-url", help="后端根地址（不含 /api/v1），默认取 WO_WEALTH_BASE_URL")
     parser.add_argument("--family-id", help="家庭 UUID，默认取 WO_WEALTH_FAMILY_ID")
@@ -140,6 +148,25 @@ def main() -> None:
     p_brief = sub.add_parser("push-briefing", help="推送 Gemini 4 Neon 生成的结构化理财简报")
     p_brief.add_argument("--file", required=True, help="briefing JSON 文件路径（或 '-' 读 stdin）")
     p_brief.add_argument("--no-notify", action="store_true", help="写入但不发送手机推送通知")
+
+    p_trade = sub.add_parser(
+        "record-trade",
+        help="录入对话同步的加仓/定投/减仓交易，原子更新持仓并写入决策日志",
+    )
+    p_trade.add_argument("--file", required=True, help="trade JSON 文件路径（或 '-' 读 stdin）")
+    p_trade.add_argument("--no-notify", action="store_true", help="写入但不发送手机推送通知")
+
+    p_fund = sub.add_parser(
+        "push-fundamentals",
+        help="批量同步各持仓基本面评级（healthy/watch/deteriorating）与止盈止损线",
+    )
+    p_fund.add_argument("--file", required=True, help="fundamentals JSON 文件路径（或 '-' 读 stdin）")
+
+    p_fix = sub.add_parser(
+        "fix-holdings",
+        help="定向修正持仓脏数据（如 OCR 盈亏小数点错误或关闭旧支付宝定投标记）",
+    )
+    p_fix.add_argument("--file", required=True, help="holdings-fix JSON 文件路径（或 '-' 读 stdin）")
 
     args = parser.parse_args()
     base_url, family_id, token = _resolve_required(args)
@@ -186,6 +213,56 @@ def main() -> None:
         )
         data = envelope.get("data") or {}
         print(f"已推送研报：{data.get('title')} (id={data.get('id')})")
+        return
+
+    if args.cmd == "record-trade":
+        payload = _load_json_input(args.file)
+        if args.no_notify:
+            payload["notify"] = False
+        envelope = _request_json(
+            "POST",
+            f"{prefix}/trades",
+            token=token,
+            payload=payload,
+            ssl_ctx=ssl_ctx,
+            no_proxy=args.no_proxy,
+        )
+        data = envelope.get("data") or {}
+        holding = data.get("holding") or {}
+        decision = data.get("decision") or {}
+        verb = "新建并录入" if data.get("created_holding") else "更新并录入"
+        print(
+            f"已{verb}交易：{holding.get('name')} "
+            f"(最新市值 ¥{holding.get('market_value')}, 决策日志 id={decision.get('id')})"
+        )
+        return
+
+    if args.cmd == "push-fundamentals":
+        payload = _load_json_input(args.file)
+        envelope = _request_json(
+            "POST",
+            f"{prefix}/fundamentals",
+            token=token,
+            payload=payload,
+            ssl_ctx=ssl_ctx,
+            no_proxy=args.no_proxy,
+        )
+        items = envelope.get("data") or []
+        print(f"已更新 {len(items)} 条持仓的基本面评级与风控线")
+        return
+
+    if args.cmd == "fix-holdings":
+        payload = _load_json_input(args.file)
+        envelope = _request_json(
+            "POST",
+            f"{prefix}/holdings-fix",
+            token=token,
+            payload=payload,
+            ssl_ctx=ssl_ctx,
+            no_proxy=args.no_proxy,
+        )
+        items = envelope.get("data") or []
+        print(f"已修正 {len(items)} 条持仓数据")
 
 
 if __name__ == "__main__":
