@@ -436,6 +436,12 @@ class _BucketSection extends StatelessWidget {
                                   bg: wo.warning.withValues(alpha: 0.16),
                                   fg: wo.warning,
                                 ),
+                              fundamentalBadge(
+                                context,
+                                h.fundamentalStatus,
+                                compact: true,
+                              ),
+                              _ThresholdTag(holding: h),
                             ],
                           ),
                         ],
@@ -464,9 +470,19 @@ class _BucketSection extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (h.fundamentalNote != null &&
+                    h.fundamentalNote!.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '基本面：${h.fundamentalNote}',
+                    style: t.labelSmall?.copyWith(
+                      color: fundamentalStatusColor(h.fundamentalStatus, wo),
+                    ),
+                  ),
+                ],
                 if (h.exitTargetNote != null &&
                     h.exitTargetNote!.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     '退出/策略备注：${h.exitTargetNote}',
                     style: t.labelSmall?.copyWith(color: wo.fgDim),
@@ -497,6 +513,30 @@ class _BucketSection extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _ThresholdTag extends StatelessWidget {
+  const _ThresholdTag({required this.holding});
+
+  final WealthHolding holding;
+
+  @override
+  Widget build(BuildContext context) {
+    final wo = context.wo;
+    final defaults = defaultThresholdsForBucket(holding.bucket);
+    final tp = holding.takeProfitPct ?? defaults.tp;
+    final sl = holding.stopLossPct ?? defaults.sl;
+    if (tp == null && sl == null) return const SizedBox.shrink();
+    final parts = <String>[
+      if (tp != null) '盈+${tp.toStringAsFixed(0)}%',
+      if (sl != null) '控${sl.toStringAsFixed(0)}%',
+    ];
+    return _SmallTag(
+      text: parts.join(' / '),
+      bg: wo.bgTint,
+      fg: wo.fgDim,
     );
   }
 }

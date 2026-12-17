@@ -2360,6 +2360,10 @@ class WoApi {
     double? currentPrice,
     String? exitTargetNote,
     bool autoDcaActive = false,
+    double? takeProfitPct,
+    double? stopLossPct,
+    String fundamentalStatus = 'healthy',
+    String? fundamentalNote,
   }) async {
     final data = await _client.post(
       '/families/$familyId/plugins/wealth/holdings',
@@ -2379,6 +2383,11 @@ class WoApi {
         if (exitTargetNote != null && exitTargetNote.isNotEmpty)
           'exit_target_note': exitTargetNote,
         'auto_dca_active': autoDcaActive,
+        if (takeProfitPct != null) 'take_profit_pct': takeProfitPct,
+        if (stopLossPct != null) 'stop_loss_pct': stopLossPct,
+        'fundamental_status': fundamentalStatus,
+        if (fundamentalNote != null && fundamentalNote.isNotEmpty)
+          'fundamental_note': fundamentalNote,
       },
     );
     return WealthHolding.fromJson(data as Map<String, dynamic>);
@@ -2400,6 +2409,10 @@ class WoApi {
     double? currentPrice,
     String? exitTargetNote,
     required bool autoDcaActive,
+    double? takeProfitPct,
+    double? stopLossPct,
+    String? fundamentalStatus,
+    String? fundamentalNote,
   }) async {
     final data = await _client.put(
       '/families/$familyId/plugins/wealth/holdings/$id',
@@ -2417,6 +2430,10 @@ class WoApi {
         'current_price': currentPrice,
         'exit_target_note': exitTargetNote,
         'auto_dca_active': autoDcaActive,
+        'take_profit_pct': takeProfitPct,
+        'stop_loss_pct': stopLossPct,
+        if (fundamentalStatus != null) 'fundamental_status': fundamentalStatus,
+        'fundamental_note': fundamentalNote,
       },
     );
     return WealthHolding.fromJson(data as Map<String, dynamic>);

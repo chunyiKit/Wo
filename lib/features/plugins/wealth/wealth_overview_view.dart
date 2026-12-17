@@ -109,6 +109,11 @@ class _WealthOverviewViewState extends State<WealthOverviewView> {
           const SizedBox(height: WoTokens.space3),
           _AllocationCard(d: d, onEditConfig: widget.onOpenConfig),
           const SizedBox(height: WoTokens.space3),
+          _HoldingAlertsCard(
+            alerts: d.holdingAlerts,
+            onJumpToHoldings: widget.onJumpToHoldings,
+          ),
+          const SizedBox(height: WoTokens.space3),
           _PaydayPlanCard(d: d),
           if (d.warnings.isNotEmpty) ...[
             const SizedBox(height: WoTokens.space3),
@@ -513,6 +518,157 @@ class _PaydayPlanCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(item.reason, style: t.labelSmall?.copyWith(color: wo.fgDim)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _HoldingAlertsCard extends StatelessWidget {
+  const _HoldingAlertsCard({
+    required this.alerts,
+    required this.onJumpToHoldings,
+  });
+
+  final List<WealthHoldingAlert> alerts;
+  final VoidCallback onJumpToHoldings;
+
+  @override
+  Widget build(BuildContext context) {
+    final wo = context.wo;
+    final t = Theme.of(context).textTheme;
+
+    if (alerts.isEmpty) {
+      return WoCard(
+        onTap: onJumpToHoldings,
+        child: Row(
+          children: [
+            const Text('🎯 ', style: TextStyle(fontSize: 16)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('止盈 / 止损与基本面风控', style: t.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    '当前所有持仓均未触发止盈或基本面止损线，按既定慢节奏持有即可。',
+                    style: t.bodySmall?.copyWith(color: wo.fgMid),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: wealthGreen.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Text(
+                '一切正常',
+                style: TextStyle(
+                  color: wealthGreen,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return WoCard(
+      onTap: onJumpToHoldings,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('🎯 ', style: TextStyle(fontSize: 16)),
+              Text('止盈 / 止损与风控信号（${alerts.length}）', style: t.titleSmall),
+              const Spacer(),
+              Text('查看持仓', style: t.labelSmall?.copyWith(color: wo.fgDim)),
+            ],
+          ),
+          for (final a in alerts) ...[
+            const SizedBox(height: WoTokens.space2),
+            Container(
+              padding: const EdgeInsets.all(WoTokens.space2),
+              decoration: BoxDecoration(
+                color: alertSeverityColor(a.severity, wo).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color:
+                      alertSeverityColor(a.severity, wo).withValues(alpha: 0.3),
+                  width: 0.8,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: alertSeverityColor(a.severity, wo)
+                              .withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          alertKindLabel(a.kind),
+                          style: TextStyle(
+                            color: alertSeverityColor(a.severity, wo),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      fundamentalBadge(
+                        context,
+                        a.fundamentalStatus,
+                        compact: true,
+                      ),
+                      const Spacer(),
+                      if (a.pnlPct != null)
+                        Text(
+                          formatPct(a.pnlPct!, sign: true),
+                          style: t.labelSmall?.copyWith(
+                            color: pnlColor(a.pnlPct!, wo),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    a.title,
+                    style: t.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    a.detail,
+                    style: t.labelSmall?.copyWith(color: wo.fgMid),
+                  ),
+                  if (a.suggestedAction.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '建议：${a.suggestedAction}',
+                      style: t.labelSmall?.copyWith(
+                        color: alertSeverityColor(a.severity, wo),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ],
         ],
       ),

@@ -171,6 +171,78 @@ Widget signalBadge(BuildContext context, String level, {bool compact = false}) {
   );
 }
 
+const fundamentalStatusOptions = ['healthy', 'watch', 'deteriorating'];
+
+String fundamentalStatusLabel(String s) => switch (s) {
+      'healthy' => '基本面稳健',
+      'watch' => '基本面观察',
+      'deteriorating' => '基本面走弱',
+      _ => '基本面稳健',
+    };
+
+Color fundamentalStatusColor(String s, WoColors wo) => switch (s) {
+      'healthy' => wealthGreen,
+      'watch' => wealthOrange,
+      'deteriorating' => wo.danger,
+      _ => wealthGreen,
+    };
+
+Color alertSeverityColor(String severity, WoColors wo) => switch (severity) {
+      'danger' => wo.danger,
+      'warning' => wealthOrange,
+      'success' => wealthGreen,
+      _ => wo.accent,
+    };
+
+String alertKindLabel(String kind) => switch (kind) {
+      'valuation_take_profit' => '估值止盈',
+      'take_profit' => '目标止盈',
+      'rebalance_take_profit' => '超配止盈',
+      'drawdown_checkup' => '回撤体检',
+      'stop_loss' => '基本面止损',
+      _ => '风控提醒',
+    };
+
+Widget fundamentalBadge(
+  BuildContext context,
+  String status, {
+  bool compact = false,
+}) {
+  final wo = context.wo;
+  final color = fundamentalStatusColor(status, wo);
+  return Container(
+    padding: EdgeInsets.symmetric(
+      horizontal: compact ? 6 : 8,
+      vertical: compact ? 2 : 3,
+    ),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(compact ? 6 : 999),
+      border: Border.all(color: color.withValues(alpha: 0.35), width: 0.7),
+    ),
+    child: Text(
+      fundamentalStatusLabel(status),
+      style: TextStyle(
+        color: color,
+        fontSize: compact ? 11 : 12,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
+
+/// 按资产大类给出默认止盈/风控参考线（用于持仓卡片与编辑页提示）。
+({double? tp, double? sl}) defaultThresholdsForBucket(String bucket) =>
+    switch (bucket) {
+      'dividend_fcf' => (tp: 20, sl: -10),
+      'cn_broad' || 'overseas_broad' => (tp: 30, sl: -15),
+      'gold' => (tp: 25, sl: -15),
+      legacyExitBucket => (tp: null, sl: -20),
+      satelliteIsolatedBucket => (tp: 40, sl: -35),
+      _ when bucket.startsWith('custom_') => (tp: 30, sl: -20),
+      _ => (tp: 30, sl: -15),
+    };
+
 String _group(String numText) {
   final dot = numText.indexOf('.');
   final intPart = dot == -1 ? numText : numText.substring(0, dot);

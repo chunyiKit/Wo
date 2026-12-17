@@ -2712,6 +2712,11 @@ class WealthHolding {
     this.currentPrice,
     this.exitTargetNote,
     this.autoDcaActive = false,
+    this.takeProfitPct,
+    this.stopLossPct,
+    this.fundamentalStatus = 'healthy',
+    this.fundamentalNote,
+    this.fundamentalUpdatedAt,
     this.createdAt,
     this.updatedAt,
     this.creatorName,
@@ -2736,6 +2741,11 @@ class WealthHolding {
   final double? currentPrice;
   final String? exitTargetNote;
   final bool autoDcaActive;
+  final double? takeProfitPct;
+  final double? stopLossPct;
+  final String fundamentalStatus;
+  final String? fundamentalNote;
+  final DateTime? fundamentalUpdatedAt;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final String? creatorName;
@@ -2760,6 +2770,11 @@ class WealthHolding {
         currentPrice: _parseNumOrNull(j['current_price']),
         exitTargetNote: j['exit_target_note'] as String?,
         autoDcaActive: j['auto_dca_active'] as bool? ?? false,
+        takeProfitPct: _parseNumOrNull(j['take_profit_pct']),
+        stopLossPct: _parseNumOrNull(j['stop_loss_pct']),
+        fundamentalStatus: j['fundamental_status'] as String? ?? 'healthy',
+        fundamentalNote: j['fundamental_note'] as String?,
+        fundamentalUpdatedAt: _parseDate(j['fundamental_updated_at']),
         createdAt: _parseDate(j['created_at']),
         updatedAt: _parseDate(j['updated_at']),
         creatorName: j['creator_name'] as String?,
@@ -3278,6 +3293,46 @@ class WealthDecision {
       );
 }
 
+class WealthHoldingAlert {
+  const WealthHoldingAlert({
+    required this.kind,
+    required this.severity,
+    this.holdingId,
+    required this.holdingName,
+    required this.bucket,
+    this.pnlPct,
+    this.fundamentalStatus = 'healthy',
+    required this.title,
+    required this.detail,
+    required this.suggestedAction,
+  });
+
+  final String kind;
+  final String severity;
+  final String? holdingId;
+  final String holdingName;
+  final String bucket;
+  final double? pnlPct;
+  final String fundamentalStatus;
+  final String title;
+  final String detail;
+  final String suggestedAction;
+
+  factory WealthHoldingAlert.fromJson(Map<String, dynamic> j) =>
+      WealthHoldingAlert(
+        kind: j['kind'] as String? ?? 'drawdown_checkup',
+        severity: j['severity'] as String? ?? 'warning',
+        holdingId: j['holding_id'] as String?,
+        holdingName: j['holding_name'] as String? ?? '',
+        bucket: j['bucket'] as String? ?? '',
+        pnlPct: _parseNumOrNull(j['pnl_pct']),
+        fundamentalStatus: j['fundamental_status'] as String? ?? 'healthy',
+        title: j['title'] as String? ?? '',
+        detail: j['detail'] as String? ?? '',
+        suggestedAction: j['suggested_action'] as String? ?? '',
+      );
+}
+
 class WealthDashboard {
   const WealthDashboard({
     required this.coreTotalValue,
@@ -3302,6 +3357,7 @@ class WealthDashboard {
     required this.retirementInstalled,
     required this.buckets,
     required this.warnings,
+    this.holdingAlerts = const [],
     required this.paydayPlan,
     required this.marketTemperature,
     this.latestBriefing,
@@ -3332,6 +3388,7 @@ class WealthDashboard {
   final bool retirementInstalled;
   final List<WealthBucketBreakdown> buckets;
   final List<WealthHoldingWarning> warnings;
+  final List<WealthHoldingAlert> holdingAlerts;
   final WealthPaydayPlan paydayPlan;
   final String marketTemperature;
   final WealthBriefing? latestBriefing;
@@ -3367,6 +3424,9 @@ class WealthDashboard {
         warnings: ((j['warnings'] as List?) ?? const [])
             .map((e) =>
                 WealthHoldingWarning.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        holdingAlerts: ((j['holding_alerts'] as List?) ?? const [])
+            .map((e) => WealthHoldingAlert.fromJson(e as Map<String, dynamic>))
             .toList(),
         paydayPlan: WealthPaydayPlan.fromJson(
           (j['payday_plan'] as Map<String, dynamic>?) ?? const {},
