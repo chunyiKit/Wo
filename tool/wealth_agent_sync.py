@@ -36,6 +36,30 @@ from pathlib import Path
 from typing import Any
 
 
+DEFAULT_ENV_FILE = Path("~/.wo_wealth_agent.env").expanduser()
+
+
+def _load_env_file(path: Path) -> None:
+    """Populate os.environ from a simple KEY=VALUE env file without overriding existing vars."""
+    if not path.is_file():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export ") :].strip()
+        if "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        if key and key not in os.environ:
+            os.environ[key] = val
+
+
 def _build_ssl_context(ca_cert: str | None, insecure: bool) -> ssl.SSLContext | None:
     if insecure:
         ctx = ssl.create_default_context()
@@ -115,11 +139,23 @@ def _load_json_input(file_arg: str) -> dict[str, Any]:
 
 
 def main() -> None:
+    # Pre-parse optional --env-file so defaults below can read loaded env vars cleanly.
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument("--env-file", default=None)
+    pre_args, _ = pre.parse_known_args()
+    env_path = Path(pre_args.env_file).expanduser() if pre_args.env_file else DEFAULT_ENV_FILE
+    _load_env_file(env_path)
+
     parser = argparse.ArgumentParser(
         description=(
             "Wo 家庭理财 Mac Antigravity 同步工具"
             "（pull-snapshot / push-metrics / push-briefing / record-trade / push-fundamentals / fix-holdings）"
         )
+    )
+    parser.add_argument(
+        "--env-file",
+        default=str(DEFAULT_ENV_FILE),
+        help="私密环境配置文件路径（默认自动读取 ~/.wo_wealth_agent.env）",
     )
     parser.add_argument("--base-url", help="后端根地址（不含 /api/v1），默认取 WO_WEALTH_BASE_URL")
     parser.add_argument("--family-id", help="家庭 UUID，默认取 WO_WEALTH_FAMILY_ID")
