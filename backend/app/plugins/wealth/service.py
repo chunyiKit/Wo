@@ -22,6 +22,9 @@ from app.plugins.wealth import rules, valuation
 from app.plugins.wealth.models import (
     LEGACY_EXIT_BUCKET,
     SATELLITE_ISOLATED_BUCKET,
+    AgentFundamentalPatch,
+    AgentHoldingFixItem,
+    AgentTradeRequest,
     BriefingActionItem,
     BriefingNewsItem,
     BucketTarget,
@@ -346,6 +349,11 @@ async def compute_dashboard(
         buckets=buckets,
     )
     warnings = rules.detect_holding_warnings(holdings)
+    holding_alerts = rules.evaluate_holding_alerts(
+        holdings=holdings,
+        watch_items=watch_items,
+        buckets=buckets,
+    )
     latest_briefing = build_briefing_read(briefings[0], members) if briefings else None
 
     return WealthDashboardRead(
@@ -371,6 +379,7 @@ async def compute_dashboard(
         retirement_installed=retire_installed,
         buckets=buckets,
         warnings=warnings,
+        holding_alerts=holding_alerts,
         payday_plan=payday,
         market_temperature=market_temp,
         latest_briefing=latest_briefing,
@@ -388,23 +397,34 @@ async def build_agent_snapshot(
     dash = await compute_dashboard(session, family_id)
     holdings = await list_holdings(session, family_id)
     watch_items = await list_watchlist(session, family_id)
-    legacy_holdings = [
+    all_holdings = [
         {
+            "id": str(h.id),
             "name": h.name,
             "code": h.code,
             "channel": h.channel,
             "share_class": h.share_class,
+            "bucket": h.bucket,
+            "owner_label": h.owner_label,
             "market_value": str(h.market_value),
+            "cost_basis": str(h.cost_basis),
             "holding_pnl": str(h.holding_pnl),
             "pnl_pct": str(_q2(h.holding_pnl / h.cost_basis * _HUNDRED))
             if h.cost_basis > _ZERO
             else None,
+            "shares": str(h.shares) if h.shares is not None else None,
+            "unit_cost": str(h.unit_cost) if h.unit_cost is not None else None,
+            "current_price": str(h.current_price) if h.current_price is not None else None,
+            "take_profit_pct": str(h.take_profit_pct) if h.take_profit_pct is not None else None,
+            "stop_loss_pct": str(h.stop_loss_pct) if h.stop_loss_pct is not None else None,
+            "fundamental_status": h.fundamental_status,
+            "fundamental_note": h.fundamental_note,
             "exit_target_note": h.exit_target_note,
             "auto_dca_active": h.auto_dca_active,
         }
         for h in holdings
-        if h.bucket == LEGACY_EXIT_BUCKET
     ]
+    legacy_holdings = [item for item in all_holdings if item["bucket"] == LEGACY_EXIT_BUCKET]
     return WealthAgentSnapshot(
         generated_at=datetime.now(UTC),
         family_id=family_id,
@@ -423,11 +443,252 @@ async def build_agent_snapshot(
         satellite_value=dash.satellite_value,
         buckets=dash.buckets,
         warnings=dash.warnings,
+        holding_alerts=dash.holding_alerts,
         payday_plan=dash.payday_plan,
         watchlist=[build_watch_read(w) for w in watch_items],
+        holdings=all_holdings,
         legacy_holdings=legacy_holdings,
         config=dash.config,
     )
+
+
+# ── Agent Trade Recording, Fundamentals & Data Fixes ─────────────────────────
+
+
+def _find_holding_for_trade(
+    holdings: list[WealthHolding],
+    payload: AgentTradeRequest,
+) -> WealthHolding | None:
+    if payload.holding_id is not None:
+        for h in holdings:
+            if h.id == payload.holding_id:
+                return h
+    code = payload.code.strip().upper() if payload.code else None
+    if code:
+        for h in holdings:
+            if h.code and h.code.strip().upper() == code and h.channel == payload.channel:
+                return h
+        for h in holdings:
+            if h.code and h.code.strip().upper() == code:
+                return h
+    target_name = payload.name.strip().lower()
+    for h in holdings:
+        if h.name.strip().lower() == target_name and h.channel == payload.channel:
+            return h
+    return None
+
+
+async def record_agent_trade(
+    session: AsyncSession,
+    family_id: UUID,
+    payload: AgentTradeRequest,
+) -> tuple[WealthHolding, WealthDecision, bool]:
+    """Atomically apply a buy/dca/sell trade to holdings AND append a decision log."""
+    now = payload.executed_at or datetime.now(UTC)
+    holdings = await list_holdings(session, family_id)
+    watch_items = await list_watchlist(session, family_id)
+    briefings = await list_briefings(session, family_id, limit=1)
+
+    holding = _find_holding_for_trade(holdings, payload)
+    created_holding = False
+    is_sell = payload.action_type in ("sell", "swap")
+
+    if holding is None:
+        if is_sell:
+            raise ValueError("未找到待卖出/减仓的对应持仓，请确认标的代码或 holding_id")
+        default_tp, default_sl = rules.default_thresholds_for_bucket(payload.bucket)
+        shares = payload.shares_delta
+        if shares is None and payload.price is not None and payload.price > _ZERO:
+            shares = (payload.amount / payload.price).quantize(Decimal("0.0001"))
+        holding = WealthHolding(
+            family_id=family_id,
+            name=payload.name.strip(),
+            code=payload.code.strip() if payload.code else None,
+            channel=payload.channel,
+            share_class=payload.share_class,
+            bucket=payload.bucket,
+            owner_label=payload.owner_label,
+            market_value=_q2(payload.amount),
+            cost_basis=_q2(payload.amount),
+            holding_pnl=_ZERO,
+            shares=shares,
+            unit_cost=payload.price,
+            current_price=payload.price,
+            take_profit_pct=(
+                payload.take_profit_pct if payload.take_profit_pct is not None else default_tp
+            ),
+            stop_loss_pct=(
+                payload.stop_loss_pct if payload.stop_loss_pct is not None else default_sl
+            ),
+            fundamental_status=payload.fundamental_status or "healthy",
+            fundamental_note=payload.fundamental_note,
+            fundamental_updated_at=now if payload.fundamental_status else None,
+            auto_dca_active=False,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(holding)
+        await session.flush()
+        created_holding = True
+    else:
+        if is_sell:
+            prev_val = holding.market_value
+            new_val = max(_ZERO, _q2(prev_val - payload.amount))
+            if prev_val > _ZERO:
+                keep_ratio = new_val / prev_val
+                holding.cost_basis = _q2(holding.cost_basis * keep_ratio)
+                if holding.shares is not None:
+                    holding.shares = (holding.shares * keep_ratio).quantize(Decimal("0.0001"))
+            else:
+                holding.cost_basis = _ZERO
+            holding.market_value = new_val
+            holding.holding_pnl = _q2(holding.market_value - holding.cost_basis)
+        else:
+            # Buy / DCA / Rebalance add: update cost_basis, shares, weighted unit_cost, market_value.
+            new_cost = _q2(holding.cost_basis + payload.amount)
+            delta_shares = payload.shares_delta
+            if delta_shares is None and payload.price is not None and payload.price > _ZERO:
+                delta_shares = (payload.amount / payload.price).quantize(Decimal("0.0001"))
+            if holding.shares is not None and delta_shares is not None:
+                new_shares = (holding.shares + delta_shares).quantize(Decimal("0.0001"))
+                holding.shares = new_shares
+                if new_shares > _ZERO:
+                    holding.unit_cost = (new_cost / new_shares).quantize(Decimal("0.0001"))
+                if payload.price is not None:
+                    holding.current_price = payload.price
+                    holding.market_value = _q2(new_shares * payload.price)
+                else:
+                    holding.market_value = _q2(holding.market_value + payload.amount)
+            else:
+                holding.market_value = _q2(holding.market_value + payload.amount)
+                if payload.price is not None:
+                    holding.current_price = payload.price
+            holding.cost_basis = new_cost
+            holding.holding_pnl = _q2(holding.market_value - holding.cost_basis)
+
+        if payload.fundamental_status is not None:
+            holding.fundamental_status = payload.fundamental_status
+            holding.fundamental_updated_at = now
+        if payload.fundamental_note is not None:
+            holding.fundamental_note = payload.fundamental_note
+        if payload.take_profit_pct is not None:
+            holding.take_profit_pct = payload.take_profit_pct
+        if payload.stop_loss_pct is not None:
+            holding.stop_loss_pct = payload.stop_loss_pct
+        holding.updated_at = now
+        session.add(holding)
+
+    # Resolve signal snapshot from matching watchlist item when not explicitly supplied.
+    sig = payload.snapshot_signal
+    if sig is None and holding.code:
+        matched_w = next(
+            (w for w in watch_items if w.code.upper() == holding.code.upper()),
+            None,
+        )
+        if matched_w is not None:
+            sig = matched_w.signal_level  # type: ignore[assignment]
+
+    briefing_id = payload.briefing_id or (briefings[0].id if briefings else None)
+    decision = WealthDecision(
+        family_id=family_id,
+        briefing_id=briefing_id,
+        holding_id=holding.id,
+        action_type=payload.action_type,
+        target_name=f"{holding.name} ({holding.code})" if holding.code else holding.name,
+        amount=_q2(payload.amount),
+        rationale=payload.rationale.strip(),
+        snapshot_signal=sig,
+        executed_at=now,
+        created_by=None,
+    )
+    session.add(decision)
+    await session.flush()
+
+    if payload.notify:
+        await notification_service.notify_family(
+            session,
+            family_id=family_id,
+            notification_type="wealth_briefing_published",
+            title=f"已录入交易：{decision.target_name}",
+            body=f"金额 ¥{decision.amount:,.0f} · {decision.rationale[:60]}",
+            icon_emoji="📝",
+            deeplink=_DEEPLINK.format(fid=family_id),
+        )
+
+    return holding, decision, created_holding
+
+
+async def apply_agent_fundamentals(
+    session: AsyncSession,
+    family_id: UUID,
+    patches: list[AgentFundamentalPatch],
+) -> list[WealthHolding]:
+    """Batch-update fundamental status/notes and default TP/SL thresholds across holdings."""
+    now = datetime.now(UTC)
+    holdings = await list_holdings(session, family_id)
+    updated: list[WealthHolding] = []
+    seen: set[UUID] = set()
+
+    for p in patches:
+        matches: list[WealthHolding] = []
+        for h in holdings:
+            if p.holding_id is not None and h.id == p.holding_id:
+                matches.append(h)
+            elif p.code and h.code and h.code.strip().upper() == p.code.strip().upper():
+                matches.append(h)
+            elif p.name_contains and p.name_contains.lower() in h.name.lower():
+                matches.append(h)
+            elif (
+                p.holding_id is None
+                and not p.code
+                and not p.name_contains
+                and p.bucket
+                and h.bucket == p.bucket
+            ):
+                matches.append(h)
+
+        for h in matches:
+            h.fundamental_status = p.fundamental_status
+            h.fundamental_note = p.fundamental_note.strip()
+            h.fundamental_updated_at = now
+            if p.take_profit_pct is not None:
+                h.take_profit_pct = p.take_profit_pct
+            if p.stop_loss_pct is not None:
+                h.stop_loss_pct = p.stop_loss_pct
+            h.updated_at = now
+            session.add(h)
+            if h.id not in seen:
+                seen.add(h.id)
+                updated.append(h)
+
+    await session.flush()
+    return updated
+
+
+async def apply_agent_holding_fixes(
+    session: AsyncSession,
+    family_id: UUID,
+    fixes: list[AgentHoldingFixItem],
+) -> list[WealthHolding]:
+    """Targeted data-hygiene fixes (e.g. OCR PnL decimal typo or stale auto_dca_active flags)."""
+    now = datetime.now(UTC)
+    updated: list[WealthHolding] = []
+    for f in fixes:
+        row = await session.get(WealthHolding, f.holding_id)
+        if row is None or row.family_id != family_id:
+            continue
+        data = f.model_dump(exclude_unset=True, exclude={"holding_id"})
+        for k, v in data.items():
+            setattr(row, k, v)
+        if "cost_basis" not in data and ("market_value" in data or "holding_pnl" in data):
+            row.cost_basis = max(_ZERO, _q2(row.market_value - row.holding_pnl))
+        if "fundamental_status" in data:
+            row.fundamental_updated_at = now
+        row.updated_at = now
+        session.add(row)
+        updated.append(row)
+    await session.flush()
+    return updated
 
 
 # ── Briefings publishing & optional family AI fallback ────────────────────────
@@ -565,7 +826,14 @@ async def preview_hook(
         secondary = "点击导入持仓与配置"
 
     badge: str | None = None
-    if dash.warnings:
+    danger_alerts = [a for a in dash.holding_alerts if a.severity == "danger"]
+    tp_alerts = [a for a in dash.holding_alerts if a.severity == "success"]
+    if danger_alerts:
+        badge = f"{len(danger_alerts)}止损"
+        tone = "danger"
+    elif tp_alerts:
+        badge = f"{len(tp_alerts)}止盈"
+    elif dash.warnings:
         badge = f"{len(dash.warnings)}提醒"
 
     return PluginPreview(
@@ -579,6 +847,8 @@ async def preview_hook(
 
 
 __all__ = [
+    "apply_agent_fundamentals",
+    "apply_agent_holding_fixes",
     "average_monthly_expense",
     "build_agent_snapshot",
     "build_briefing_read",
@@ -595,4 +865,5 @@ __all__ = [
     "list_watchlist",
     "preview_hook",
     "publish_briefing",
+    "record_agent_trade",
 ]

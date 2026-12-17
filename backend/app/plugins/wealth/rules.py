@@ -17,6 +17,7 @@ from app.plugins.wealth.models import (
     SPECIAL_BUCKETS,
     BucketBreakdownRead,
     BucketTarget,
+    HoldingAlertRead,
     HoldingWarningRead,
     PaydayAllocationItem,
     PaydayPlanRead,
@@ -631,14 +632,220 @@ def compute_payday_plan(
     )
 
 
+# Default per-bucket (take_profit_pct, stop_loss_pct) used when a holding has
+# no custom override yet.
+DEFAULT_HOLDING_THRESHOLDS: dict[str, tuple[Decimal | None, Decimal | None]] = {
+    "fixed_income": (None, None),
+    "dividend_fcf": (Decimal("20.00"), Decimal("-10.00")),
+    "cn_broad": (Decimal("30.00"), Decimal("-15.00")),
+    "overseas_broad": (Decimal("30.00"), Decimal("-15.00")),
+    "gold": (Decimal("25.00"), Decimal("-15.00")),
+    LEGACY_EXIT_BUCKET: (None, Decimal("-20.00")),
+    SATELLITE_ISOLATED_BUCKET: (None, None),
+}
+
+
+def default_thresholds_for_bucket(bucket: str) -> tuple[Decimal | None, Decimal | None]:
+    if bucket in DEFAULT_HOLDING_THRESHOLDS:
+        return DEFAULT_HOLDING_THRESHOLDS[bucket]
+    # Custom equity/tech buckets default to +30% take-profit / -20% risk line.
+    return (Decimal("30.00"), Decimal("-20.00"))
+
+
+def evaluate_holding_alerts(
+    *,
+    holdings: list[WealthHolding],
+    watch_items: list[WealthWatchItem],
+    buckets: list[BucketBreakdownRead],
+) -> list[HoldingAlertRead]:
+    """Generate fundamental-aware take-profit, drawdown checkup, and stop-loss alerts.
+
+    Never recommends blind panic-selling on healthy core broad indices: drawdown
+    breaches on `healthy` holdings emit a calming `drawdown_checkup`, while
+    drawdown + `deteriorating` fundamentals emits a true `stop_loss` warning.
+    """
+    watch_by_code = {w.code.strip().upper(): w for w in watch_items if w.code}
+    bucket_signals = aggregate_bucket_signals(watch_items)
+    alerts: list[HoldingAlertRead] = []
+    take_profit_buckets: set[str] = set()
+
+    for h in holdings:
+        if h.market_value <= _ZERO:
+            continue
+        if h.share_class in ("cash", "bond") and h.take_profit_pct is None and h.stop_loss_pct is None:
+            continue
+
+        default_tp, default_sl = default_thresholds_for_bucket(h.bucket)
+        tp = h.take_profit_pct if h.take_profit_pct is not None else default_tp
+        sl = h.stop_loss_pct if h.stop_loss_pct is not None else default_sl
+        pnl_pct = _q2(h.holding_pnl / h.cost_basis * _HUNDRED) if h.cost_basis > _ZERO else None
+        status = h.fundamental_status or "healthy"
+        note_suffix = f" 基本面评估：{h.fundamental_note}" if h.fundamental_note else ""
+
+        matched_watch = watch_by_code.get(h.code.strip().upper()) if h.code else None
+        sig = (
+            matched_watch.signal_level
+            if matched_watch is not None
+            else bucket_signals.get(h.bucket, "neutral")
+        )
+
+        # 1. Valuation overheat phased take-profit on core holdings.
+        if h.bucket not in SPECIAL_BUCKETS and sig == "red":
+            take_profit_buckets.add(h.bucket)
+            alerts.append(
+                HoldingAlertRead(
+                    kind="valuation_take_profit",
+                    severity="success",
+                    holding_id=h.id,
+                    holding_name=h.name,
+                    bucket=h.bucket,
+                    pnl_pct=pnl_pct,
+                    fundamental_status=status,
+                    title=f"「{h.name}」估值进入高估红灯区，触发阶梯止盈",
+                    detail=f"对应指数估值已处于历史高位（红灯）。{note_suffix}".strip(),
+                    suggested_action="建议按纪律先分批止盈 25% 落袋转入稳健固收底仓，保留底仓防卖飞。",
+                )
+            )
+            continue
+
+        # 2. Target gain take-profit (checked against valuation & fundamentals).
+        if tp is not None and pnl_pct is not None and pnl_pct >= tp:
+            take_profit_buckets.add(h.bucket)
+            if h.bucket == LEGACY_EXIT_BUCKET:
+                alerts.append(
+                    HoldingAlertRead(
+                        kind="take_profit",
+                        severity="success",
+                        holding_id=h.id,
+                        holding_name=h.name,
+                        bucket=h.bucket,
+                        pnl_pct=pnl_pct,
+                        fundamental_status=status,
+                        title=f"旧仓「{h.name}」已达退出目标（{pnl_pct:+.1f}%）",
+                        detail=f"已达到设定的退出目标线（{tp:+.1f}%）。{note_suffix}".strip(),
+                        suggested_action="建议按计划分批减仓退出，并置换至低估核心宽基或固收底仓。",
+                    )
+                )
+            elif sig in ("orange", "red") or status in ("watch", "deteriorating"):
+                alerts.append(
+                    HoldingAlertRead(
+                        kind="take_profit",
+                        severity="success",
+                        holding_id=h.id,
+                        holding_name=h.name,
+                        bucket=h.bucket,
+                        pnl_pct=pnl_pct,
+                        fundamental_status=status,
+                        title=f"「{h.name}」达到止盈线（{pnl_pct:+.1f}%）且估值/基本面偏热",
+                        detail=f"已突破设定止盈目标 {tp:+.1f}%。{note_suffix}".strip(),
+                        suggested_action="建议先分批止盈 20%~30% 落袋进固收底仓，锁定长期收益。",
+                    )
+                )
+            else:
+                alerts.append(
+                    HoldingAlertRead(
+                        kind="take_profit",
+                        severity="success",
+                        holding_id=h.id,
+                        holding_name=h.name,
+                        bucket=h.bucket,
+                        pnl_pct=pnl_pct,
+                        fundamental_status=status,
+                        title=f"「{h.name}」达到目标收益（{pnl_pct:+.1f}%），基本面仍稳健",
+                        detail=f"当前估值未过热且基本面稳健。{note_suffix}".strip(),
+                        suggested_action="可小幅止盈 15% 锁利，或继续持有并上移移动止盈线。",
+                    )
+                )
+            continue
+
+        # 3. Drawdown breach: stop-loss ONLY when fundamentals deteriorate; otherwise checkup.
+        if sl is not None and pnl_pct is not None and pnl_pct <= sl:
+            if status == "deteriorating":
+                alerts.append(
+                    HoldingAlertRead(
+                        kind="stop_loss",
+                        severity="danger",
+                        holding_id=h.id,
+                        holding_name=h.name,
+                        bucket=h.bucket,
+                        pnl_pct=pnl_pct,
+                        fundamental_status=status,
+                        title=f"「{h.name}」基本面转弱且跌破止损线（{pnl_pct:+.1f}%）",
+                        detail=f"已突破风控线 {sl:.1f}%，且基本面评级为「转弱」。{note_suffix}".strip(),
+                        suggested_action="严禁继续补仓摊平！建议制定分批止损/减仓计划，将资金转入稳健固收或低估核心宽基。",
+                    )
+                )
+            elif status == "watch":
+                alerts.append(
+                    HoldingAlertRead(
+                        kind="drawdown_checkup",
+                        severity="warning",
+                        holding_id=h.id,
+                        holding_name=h.name,
+                        bucket=h.bucket,
+                        pnl_pct=pnl_pct,
+                        fundamental_status=status,
+                        title=f"「{h.name}」触及风控线（{pnl_pct:+.1f}%），基本面待观察",
+                        detail=f"已达风控警戒线 {sl:.1f}%，当前基本面为「观察」。{note_suffix}".strip(),
+                        suggested_action="暂停一切补仓动作，等待下期基本面复盘确认后再决定继续持有或分批减仓。",
+                    )
+                )
+            else:
+                alerts.append(
+                    HoldingAlertRead(
+                        kind="drawdown_checkup",
+                        severity="warning",
+                        holding_id=h.id,
+                        holding_name=h.name,
+                        bucket=h.bucket,
+                        pnl_pct=pnl_pct,
+                        fundamental_status=status,
+                        title=f"「{h.name}」触及回撤警戒（{pnl_pct:+.1f}%），但基本面稳健",
+                        detail=f"已达警戒线 {sl:.1f}%，但底层基本面仍稳健（非逻辑破坏）。{note_suffix}".strip(),
+                        suggested_action="请勿恐慌割肉！继续按 5~10 年慢投资纪律持有，仅按既定小额定投或网格纪律执行。",
+                    )
+                )
+
+    # 4. Overweight core bucket rebalance take-profit (only when profitable and not already alerted).
+    for b in buckets:
+        if (
+            b.needs_rebalance
+            and b.drift_pct > _ZERO
+            and b.total_pnl > _ZERO
+            and b.code not in take_profit_buckets
+            and b.code != "fixed_income"
+        ):
+            alerts.append(
+                HoldingAlertRead(
+                    kind="rebalance_take_profit",
+                    severity="success",
+                    holding_id=None,
+                    holding_name=b.label,
+                    bucket=b.code,
+                    pnl_pct=None,
+                    fundamental_status="healthy",
+                    title=f"「{b.label}」超配 +{b.drift_pct:.1f}%，可考虑再平衡止盈",
+                    detail=f"当前占比 {b.actual_pct:.1f}%（目标 {b.target_pct:.0f}%），累计浮盈 ¥{b.total_pnl:,.0f}。",
+                    suggested_action="优先用后续新增结余补其他低配资产；若半年再平衡日仍超配，可小幅止盈超额部分进固收。",
+                )
+            )
+
+    severity_rank = {"danger": 0, "success": 1, "warning": 2}
+    alerts.sort(key=lambda a: (severity_rank.get(a.severity, 3), a.holding_name))
+    return alerts
+
+
 __all__ = [
+    "DEFAULT_HOLDING_THRESHOLDS",
     "SignalEvaluation",
     "aggregate_bucket_signals",
     "aggregate_market_temperature",
     "compute_bucket_breakdown",
     "compute_erp",
     "compute_payday_plan",
+    "default_thresholds_for_bucket",
     "detect_holding_warnings",
+    "evaluate_holding_alerts",
     "evaluate_watch_signal",
     "validate_target_allocations",
     "validate_valuation_thresholds",

@@ -69,6 +69,17 @@ DECISION_ACTIONS: tuple[str, ...] = ("buy", "dca", "sell", "rebalance", "swap", 
 BriefingSource = Literal["antigravity_agent", "family_ai", "manual"]
 BRIEFING_SOURCES: tuple[str, ...] = ("antigravity_agent", "family_ai", "manual")
 
+FundamentalStatus = Literal["healthy", "watch", "deteriorating"]
+FUNDAMENTAL_STATUSES: tuple[str, ...] = ("healthy", "watch", "deteriorating")
+
+HoldingAlertKind = Literal[
+    "take_profit",
+    "valuation_take_profit",
+    "rebalance_take_profit",
+    "drawdown_checkup",
+    "stop_loss",
+]
+
 LEGACY_EXIT_BUCKET = "legacy_exit"
 SATELLITE_ISOLATED_BUCKET = "satellite_isolated"
 SPECIAL_BUCKETS: frozenset[str] = frozenset({LEGACY_EXIT_BUCKET, SATELLITE_ISOLATED_BUCKET})
@@ -219,6 +230,18 @@ class WealthHoldingBase(SQLModel):
     )
     exit_target_note: str | None = Field(default=None, max_length=MAX_NOTE_LEN)
     auto_dca_active: bool = Field(default=False)
+    take_profit_pct: Decimal | None = Field(
+        default=None, sa_column=_metric_col(precision=8, scale=2)
+    )
+    stop_loss_pct: Decimal | None = Field(
+        default=None, sa_column=_metric_col(precision=8, scale=2)
+    )
+    fundamental_status: str = Field(default="healthy", max_length=16)
+    fundamental_note: str | None = Field(default=None, max_length=MAX_NOTE_LEN)
+    fundamental_updated_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
 
 
 class WealthHolding(WealthHoldingBase, table=True):
@@ -261,6 +284,14 @@ class WealthHoldingCreate(BaseModel):
     current_price: Decimal | None = PydanticField(default=None, ge=Decimal("0"))
     exit_target_note: str | None = PydanticField(default=None, max_length=MAX_NOTE_LEN)
     auto_dca_active: bool = False
+    take_profit_pct: Decimal | None = PydanticField(
+        default=None, ge=Decimal("-50"), le=Decimal("500")
+    )
+    stop_loss_pct: Decimal | None = PydanticField(
+        default=None, ge=Decimal("-90"), le=Decimal("0")
+    )
+    fundamental_status: FundamentalStatus = "healthy"
+    fundamental_note: str | None = PydanticField(default=None, max_length=MAX_NOTE_LEN)
 
 
 class WealthHoldingUpdate(BaseModel):
@@ -278,6 +309,14 @@ class WealthHoldingUpdate(BaseModel):
     current_price: Decimal | None = PydanticField(default=None, ge=Decimal("0"))
     exit_target_note: str | None = PydanticField(default=None, max_length=MAX_NOTE_LEN)
     auto_dca_active: bool | None = None
+    take_profit_pct: Decimal | None = PydanticField(
+        default=None, ge=Decimal("-50"), le=Decimal("500")
+    )
+    stop_loss_pct: Decimal | None = PydanticField(
+        default=None, ge=Decimal("-90"), le=Decimal("0")
+    )
+    fundamental_status: FundamentalStatus | None = None
+    fundamental_note: str | None = PydanticField(default=None, max_length=MAX_NOTE_LEN)
 
 
 class WealthHoldingRead(WealthHoldingBase):
@@ -631,6 +670,86 @@ class HoldingWarningRead(BaseModel):
     detail: str
 
 
+class HoldingAlertRead(BaseModel):
+    """Fundamental-aware take-profit / drawdown checkup / stop-loss alert."""
+
+    kind: HoldingAlertKind
+    severity: Literal["success", "warning", "danger"]
+    holding_id: UUID | None = None
+    holding_name: str
+    bucket: str
+    pnl_pct: Decimal | None = None
+    fundamental_status: str = "healthy"
+    title: str
+    detail: str
+    suggested_action: str
+
+
+class AgentTradeRequest(BaseModel):
+    """Record a real buy/dca/sell/swap executed by the user via Antigravity chat."""
+
+    action_type: DecisionAction = "dca"
+    holding_id: UUID | None = None
+    code: str | None = PydanticField(default=None, max_length=MAX_CODE_LEN)
+    name: str = PydanticField(min_length=1, max_length=MAX_NAME_LEN)
+    channel: ChannelKind = "broker"
+    share_class: ShareClassKind = "etf"
+    bucket: str = PydanticField(default="cn_broad", min_length=1, max_length=32)
+    owner_label: str | None = PydanticField(default=None, max_length=24)
+    amount: Decimal = PydanticField(gt=Decimal("0"))
+    shares_delta: Decimal | None = PydanticField(default=None, gt=Decimal("0"))
+    price: Decimal | None = PydanticField(default=None, gt=Decimal("0"))
+    briefing_id: UUID | None = None
+    rationale: str = PydanticField(min_length=1, max_length=500)
+    snapshot_signal: SignalLevel | None = None
+    fundamental_status: FundamentalStatus | None = None
+    fundamental_note: str | None = PydanticField(default=None, max_length=MAX_NOTE_LEN)
+    take_profit_pct: Decimal | None = None
+    stop_loss_pct: Decimal | None = None
+    executed_at: datetime | None = None
+    notify: bool = False
+
+
+class AgentTradeResponse(BaseModel):
+    holding: WealthHoldingRead
+    decision: WealthDecisionRead
+    created_holding: bool
+
+
+class AgentFundamentalPatch(BaseModel):
+    holding_id: UUID | None = None
+    code: str | None = None
+    name_contains: str | None = None
+    bucket: str | None = None
+    fundamental_status: FundamentalStatus
+    fundamental_note: str = PydanticField(min_length=1, max_length=MAX_NOTE_LEN)
+    take_profit_pct: Decimal | None = None
+    stop_loss_pct: Decimal | None = None
+
+
+class AgentFundamentalsRequest(BaseModel):
+    items: list[AgentFundamentalPatch] = PydanticField(min_length=1, max_length=50)
+
+
+class AgentHoldingFixItem(BaseModel):
+    holding_id: UUID
+    name: str | None = None
+    bucket: str | None = None
+    market_value: Decimal | None = None
+    holding_pnl: Decimal | None = None
+    cost_basis: Decimal | None = None
+    auto_dca_active: bool | None = None
+    take_profit_pct: Decimal | None = None
+    stop_loss_pct: Decimal | None = None
+    fundamental_status: FundamentalStatus | None = None
+    fundamental_note: str | None = None
+    exit_target_note: str | None = None
+
+
+class AgentHoldingFixRequest(BaseModel):
+    items: list[AgentHoldingFixItem] = PydanticField(min_length=1, max_length=50)
+
+
 class PaydayAllocationItem(BaseModel):
     bucket: str
     label: str
@@ -673,9 +792,10 @@ class WealthDashboardRead(BaseModel):
     accounting_installed: bool = False
     retirement_installed: bool = False
 
-    # Penetrated breakdown + payday plan + warnings + latest briefing.
+    # Penetrated breakdown + payday plan + warnings + fundamental alerts + latest briefing.
     buckets: list[BucketBreakdownRead] = PydanticField(default_factory=list)
     warnings: list[HoldingWarningRead] = PydanticField(default_factory=list)
+    holding_alerts: list[HoldingAlertRead] = PydanticField(default_factory=list)
     payday_plan: PaydayPlanRead
     market_temperature: str = "neutral"
     latest_briefing: WealthBriefingRead | None = None
@@ -704,7 +824,9 @@ class WealthAgentSnapshot(BaseModel):
     satellite_value: Decimal
     buckets: list[BucketBreakdownRead]
     warnings: list[HoldingWarningRead]
+    holding_alerts: list[HoldingAlertRead] = PydanticField(default_factory=list)
     payday_plan: PaydayPlanRead
     watchlist: list[WealthWatchRead]
+    holdings: list[dict[str, Any]] = PydanticField(default_factory=list)
     legacy_holdings: list[dict[str, Any]]
     config: WealthConfigRead

@@ -29,6 +29,10 @@ from app.core.response import ApiResponse, ok
 from app.models.family import Family
 from app.plugins.wealth import reminders, rules, scanner, service
 from app.plugins.wealth.models import (
+    AgentFundamentalsRequest,
+    AgentHoldingFixRequest,
+    AgentTradeRequest,
+    AgentTradeResponse,
     AgentWatchMetricsRequest,
     HoldingBatchUpsertRequest,
     HoldingBatchUpsertResponse,
@@ -208,6 +212,8 @@ async def create_holding(
     data["cost_basis"] = _derive_cost_basis(
         payload.market_value, payload.holding_pnl, payload.cost_basis
     )
+    if payload.fundamental_note or payload.fundamental_status != "healthy":
+        data["fundamental_updated_at"] = datetime.now(UTC)
     row = WealthHolding(**data, family_id=family_id, created_by=current_user.id)
     session.add(row)
     await session.commit()
@@ -242,6 +248,8 @@ async def update_holding(
         "market_value" in updates or "holding_pnl" in updates
     ):
         row.cost_basis = max(Decimal("0.00"), row.market_value - row.holding_pnl)
+    if "fundamental_status" in updates or "fundamental_note" in updates:
+        row.fundamental_updated_at = datetime.now(UTC)
     row.updated_at = datetime.now(UTC)
 
     session.add(row)
@@ -745,3 +753,78 @@ async def agent_push_watchlist_metrics(
     for row in updated_rows:
         await session.refresh(row)
     return ok([service.build_watch_read(r) for r in updated_rows])
+
+
+@router.post(
+    "/agent/trades",
+    response_model=ApiResponse[AgentTradeResponse],
+    status_code=201,
+)
+async def agent_record_trade(
+    family_id: UUID,
+    payload: AgentTradeRequest,
+    session: SessionDep,
+    x_wealth_agent_token: Annotated[str | None, Header(alias="X-Wealth-Agent-Token")] = None,
+) -> ApiResponse[AgentTradeResponse]:
+    """Record a buy/dca/sell trade reported via chat: atomically update holding + decision log."""
+    _require_agent_token(x_wealth_agent_token)
+    await _ensure_family_exists(session, family_id)
+    try:
+        holding, decision, created_holding = await service.record_agent_trade(
+            session, family_id, payload
+        )
+    except ValueError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
+    await session.commit()
+    await session.refresh(holding)
+    await session.refresh(decision)
+    members = await member_map(session, family_id)
+    return ok(
+        AgentTradeResponse(
+            holding=service.build_holding_read(holding, members),
+            decision=service.build_decision_read(decision, members),
+            created_holding=created_holding,
+        )
+    )
+
+
+@router.post(
+    "/agent/fundamentals",
+    response_model=ApiResponse[list[WealthHoldingRead]],
+)
+async def agent_push_fundamentals(
+    family_id: UUID,
+    payload: AgentFundamentalsRequest,
+    session: SessionDep,
+    x_wealth_agent_token: Annotated[str | None, Header(alias="X-Wealth-Agent-Token")] = None,
+) -> ApiResponse[list[WealthHoldingRead]]:
+    """Batch-update fundamental status/notes and TP/SL thresholds from latest AI research."""
+    _require_agent_token(x_wealth_agent_token)
+    await _ensure_family_exists(session, family_id)
+    rows = await service.apply_agent_fundamentals(session, family_id, payload.items)
+    await session.commit()
+    for row in rows:
+        await session.refresh(row)
+    members = await member_map(session, family_id)
+    return ok([service.build_holding_read(r, members) for r in rows])
+
+
+@router.post(
+    "/agent/holdings-fix",
+    response_model=ApiResponse[list[WealthHoldingRead]],
+)
+async def agent_fix_holdings(
+    family_id: UUID,
+    payload: AgentHoldingFixRequest,
+    session: SessionDep,
+    x_wealth_agent_token: Annotated[str | None, Header(alias="X-Wealth-Agent-Token")] = None,
+) -> ApiResponse[list[WealthHoldingRead]]:
+    """Apply targeted holding corrections (e.g. PnL typo / auto_dca_active toggle) via agent."""
+    _require_agent_token(x_wealth_agent_token)
+    await _ensure_family_exists(session, family_id)
+    rows = await service.apply_agent_holding_fixes(session, family_id, payload.items)
+    await session.commit()
+    for row in rows:
+        await session.refresh(row)
+    members = await member_map(session, family_id)
+    return ok([service.build_holding_read(r, members) for r in rows])

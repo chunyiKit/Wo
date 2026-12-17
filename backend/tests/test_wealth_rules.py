@@ -195,3 +195,52 @@ def test_validate_target_allocations_sum_100() -> None:
                 BucketTarget(code="cn_broad", label="宽基", target_pct=Decimal("40")),
             ]
         )
+
+
+def test_fundamental_aware_take_profit_and_stop_loss_alerts() -> None:
+    # 1. Healthy core broad index in -18% drawdown -> calming drawdown_checkup, NOT stop_loss.
+    healthy_dip = _holding(
+        name="中证A500ETF",
+        code="512050",
+        bucket="cn_broad",
+        market_value="8200.00",
+        holding_pnl="-1800.00",
+        fundamental_status="healthy",
+        fundamental_note="国内宽货币延续，成分股盈利筑底",
+    )
+    # 2. Deteriorating legacy sector in -25% drawdown -> true danger stop_loss.
+    bad_sector = _holding(
+        name="有色金属ETF",
+        code="512400",
+        bucket=LEGACY_EXIT_BUCKET,
+        market_value="7500.00",
+        holding_pnl="-2500.00",
+        fundamental_status="deteriorating",
+        fundamental_note="周期景气下行，库存高企",
+    )
+    # 3. Dividend holding hitting +22% gain (>= default +20% TP) -> take_profit.
+    winning_div = _holding(
+        name="红利低波ETF",
+        code="563020",
+        bucket="dividend_fcf",
+        market_value="12200.00",
+        holding_pnl="2200.00",
+        fundamental_status="watch",
+        fundamental_note="抱团拥挤度升高",
+    )
+
+    alerts = rules.evaluate_holding_alerts(
+        holdings=[healthy_dip, bad_sector, winning_div],
+        watch_items=[],
+        buckets=[],
+    )
+    by_name = {a.holding_name: a for a in alerts}
+    assert by_name["中证A500ETF"].kind == "drawdown_checkup"
+    assert by_name["中证A500ETF"].severity == "warning"
+    assert "勿恐慌割肉" in by_name["中证A500ETF"].suggested_action
+
+    assert by_name["有色金属ETF"].kind == "stop_loss"
+    assert by_name["有色金属ETF"].severity == "danger"
+
+    assert by_name["红利低波ETF"].kind == "take_profit"
+    assert by_name["红利低波ETF"].severity == "success"

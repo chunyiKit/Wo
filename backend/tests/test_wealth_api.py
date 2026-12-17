@@ -226,3 +226,75 @@ async def test_agent_token_sync_and_decisions(client: AsyncClient, monkeypatch) 
     )
     assert dec.status_code == 201, dec.text
     assert dec.json()["data"]["briefing_id"] == brief_id
+
+    # Agent trade recording: first buy creates holding + auto decision linked to latest briefing.
+    t1 = await client.post(
+        BASE.format(fid=fid) + "/agent/trades",
+        headers={"X-Wealth-Agent-Token": "secret-agent-token"},
+        json={
+            "action_type": "dca",
+            "code": "512050",
+            "name": "中证A500ETF华夏",
+            "channel": "broker",
+            "share_class": "etf",
+            "bucket": "cn_broad",
+            "amount": "5000",
+            "shares_delta": "4800",
+            "price": "1.0417",
+            "rationale": "温和慢建第一笔试水底仓",
+            "fundamental_status": "healthy",
+            "fundamental_note": "行业均衡核心龙头，国内货币偏松",
+        },
+    )
+    assert t1.status_code == 201, t1.text
+    t1_data = t1.json()["data"]
+    assert t1_data["created_holding"] is True
+    assert t1_data["decision"]["briefing_id"] == brief_id
+    holding_id = t1_data["holding"]["id"]
+
+    # Second buy merges weighted cost & shares and appends another decision log.
+    t2 = await client.post(
+        BASE.format(fid=fid) + "/agent/trades",
+        headers={"X-Wealth-Agent-Token": "secret-agent-token"},
+        json={
+            "action_type": "dca",
+            "code": "512050",
+            "name": "中证A500ETF华夏",
+            "channel": "broker",
+            "share_class": "etf",
+            "bucket": "cn_broad",
+            "amount": "5000",
+            "shares_delta": "5000",
+            "price": "1.0000",
+            "rationale": "第二笔慢定投",
+        },
+    )
+    assert t2.status_code == 201, t2.text
+    assert t2.json()["data"]["created_holding"] is False
+    assert Decimal(str(t2.json()["data"]["holding"]["cost_basis"])) == Decimal("10000.00")
+    assert Decimal(str(t2.json()["data"]["holding"]["shares"])) == Decimal("9800.0000")
+
+    # Agent fundamentals patch + holding fix.
+    fix = await client.post(
+        BASE.format(fid=fid) + "/agent/holdings-fix",
+        headers={"X-Wealth-Agent-Token": "secret-agent-token"},
+        json={"items": [{"holding_id": holding_id, "market_value": "7800.00", "holding_pnl": "-2200.00"}]},
+    )
+    assert fix.status_code == 200, fix.text
+
+    fund = await client.post(
+        BASE.format(fid=fid) + "/agent/fundamentals",
+        headers={"X-Wealth-Agent-Token": "secret-agent-token"},
+        json={
+            "items": [
+                {
+                    "code": "512050",
+                    "fundamental_status": "healthy",
+                    "fundamental_note": "国内宽松周期下盈利底确立，基本面稳健",
+                }
+            ]
+        },
+    )
+    assert fund.status_code == 200, fund.text
+    dash = (await client.get(BASE.format(fid=fid) + "/dashboard")).json()["data"]
+    assert any(a["kind"] == "drawdown_checkup" and a["holding_name"] == "中证A500ETF华夏" for a in dash["holding_alerts"])

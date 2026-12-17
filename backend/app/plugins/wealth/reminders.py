@@ -32,8 +32,10 @@ from app.models.plugin import InstalledPlugin
 from app.plugins.wealth import rules, valuation
 from app.plugins.wealth.models import (
     LEGACY_EXIT_BUCKET,
+    BucketTarget,
     ValuationThresholds,
     WealthConfig,
+    WealthHolding,
     WealthWatchItem,
 )
 from app.services import notification as notification_service
@@ -170,6 +172,35 @@ async def sync_family_watchlist(
     finally:
         if owns_client:
             await client.aclose()
+
+    # Also evaluate fundamental-aware take-profit & stop-loss alerts and push critical ones.
+    if emit_alerts and cfg is not None:
+        h_stmt = select(WealthHolding).where(WealthHolding.family_id == family_id)
+        holdings = list((await session.execute(h_stmt)).scalars().all())
+        if holdings:
+            targets = [BucketTarget.model_validate(b) for b in (cfg.target_allocations or [])]
+            b_sigs = rules.aggregate_bucket_signals(items)
+            buckets, *_ = rules.compute_bucket_breakdown(
+                holdings, targets, cfg.rebalance_drift_pct, b_sigs
+            )
+            alerts = rules.evaluate_holding_alerts(
+                holdings=holdings, watch_items=items, buckets=buckets
+            )
+            for alert in alerts:
+                if alert.kind not in ("take_profit", "valuation_take_profit", "stop_loss"):
+                    continue
+                if await _alert_sent_today(session, family_id, alert.title, day_start_utc):
+                    continue
+                icon = "🚨" if alert.kind == "stop_loss" else "🎯"
+                await notification_service.notify_family(
+                    session,
+                    family_id=family_id,
+                    notification_type="wealth_signal_alert",
+                    title=alert.title,
+                    body=alert.suggested_action,
+                    icon_emoji=icon,
+                    deeplink=_DEEPLINK.format(fid=family_id),
+                )
 
     return updated
 
