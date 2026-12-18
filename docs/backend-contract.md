@@ -132,6 +132,7 @@ User ─┬─ Membership ──┬─ Family ──┬─ InstalledPlugin ─�
 | code | HTTP | 含义 |
 |------|------|------|
 | `UNAUTHORIZED` | 401 | 未登录 / token 失效 |
+| `REGISTRATION_REQUIRED` | 409 | 小程序登录的手机号尚未注册；前端展开确认密码，校验一致后显式提交注册 |
 | `FORBIDDEN` | 403 | 已登录但无权限（角色不够） |
 | `NOT_FOUND` | 404 | 资源不存在 |
 | `FAMILY_NOT_FOUND` | 404 | 家庭不存在 |
@@ -177,7 +178,7 @@ Bearer 会话（见 4.3，会话带 `client=mp` 标记以便分端识别）。
 | Method | Path | 说明 |
 |--------|------|------|
 | `POST` | `/auth/wechat/login` | 静默登录。已绑定 → 直接返回 `{user, token}`；未绑定 → `{bound: false}` |
-| `POST` | `/auth/wechat/bind` | 手机号 + 密码登录（未知手机号按新账号注册）并绑定当前微信身份 |
+| `POST` | `/auth/wechat/bind` | 手机号 + 密码登录并绑定微信；未知手机号返回 `REGISTRATION_REQUIRED`，确认密码后携带 `register: true` 才注册 |
 | `GET` | `/me/wechat` | 当前账号的微信绑定状态 `{bound, has_unionid}` |
 | `DELETE` | `/me/wechat` | 解绑，并撤销该账号下所有 `client=mp` 的会话 |
 
@@ -220,6 +221,12 @@ Bearer 会话（见 4.3，会话带 `client=mp` 标记以便分端识别）。
 { "success": true, "data": { "bound": false, "user": null, "token": null } }
 
 // POST /auth/wechat/bind  { "code": "...", "phone": "138...", "password": "..." }
+// 已有账号
+{ "success": true, "data": { "user": { /* User */ }, "token": "...", "is_new": false } }
+// 未注册：HTTP 409，不创建账号、绑定或会话
+{ "success": false, "data": null, "error": { "code": "REGISTRATION_REQUIRED", "message": "这个手机号还没有注册，请再次输入密码以创建账号" } }
+// 前端确认密码一致后，重新 wx.login() 取 code，并显式提交注册
+// POST /auth/wechat/bind  { "code": "新的 code", "phone": "138...", "password": "...", "register": true }
 { "success": true, "data": { "user": { /* User */ }, "token": "...", "is_new": true } }
 ```
 

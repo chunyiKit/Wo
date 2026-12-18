@@ -193,22 +193,17 @@ async def test_preview_says_empty_when_no_dates(client: AsyncClient) -> None:
     assert "还没有记录" in preview["primary"]
 
 
-async def test_preview_shows_next_upcoming_date(client: AsyncClient) -> None:
+async def test_preview_shows_next_upcoming_date(client: AsyncClient, monkeypatch) -> None:
+    # 固定在年末，按每年重复的月日比较，覆盖跨年倒计时。
+    today = date(2026, 12, 18)
+    monkeypatch.setattr("app.plugins.anniversary.service.local_today", lambda: today)
     fid = await _create_family(client)
     await client.post(f"/api/v1/families/{fid}/plugins", json={"plugin_id": "anniversary"})
 
-    # A date 30 days away (always upcoming regardless of when test runs).
-    soon = date.today() + timedelta(days=30)
-    await client.post(
-        f"/api/v1/families/{fid}/plugins/anniversary/dates",
-        json={"name": "下次", "event_date": soon.isoformat(), "emoji": "🎉"},
-    )
-    # A date much further out — should NOT be the closest.
-    far = date(date.today().year + 5, 12, 31)
-    await client.post(
-        f"/api/v1/families/{fid}/plugins/anniversary/dates",
-        json={"name": "远期", "event_date": far.isoformat(), "emoji": "🎁"},
-    )
+    far = today + timedelta(days=90)
+    soon = today + timedelta(days=30)
+    await _create_date(client, fid, name="远期", event_date=far.isoformat(), emoji="🎁")
+    await _create_date(client, fid, name="下次", event_date=soon.isoformat(), emoji="🎉")
 
     listing = await client.get(f"/api/v1/families/{fid}/plugins")
     preview = listing.json()["data"][0]["preview"]

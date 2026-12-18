@@ -34,8 +34,7 @@ function checkPassword(password) {
 }
 
 /**
- * 确认密码比对。后端没有这一项（注册语义走的是登录接口，见 pages/register），
- * 所以它纯粹是一道前端防线：让用户不必等一次服务端往返才发现两次输入不同。
+ * 确认密码比对。登录页的注册步骤和独立注册页校验通过后才提交 register=true。
  *
  * @param {string} password
  * @param {string} confirm

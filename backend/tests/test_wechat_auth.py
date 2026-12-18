@@ -59,7 +59,7 @@ async def test_wechat_login_bound_returns_token(client: AsyncClient, fake_wechat
     ws = fake_wechat()
     bound = await client.post(
         "/api/v1/auth/wechat/bind",
-        json={"code": "c", "phone": _random_phone(), "password": PW},
+        json={"code": "c", "phone": _random_phone(), "password": PW, "register": True},
     )
     assert bound.status_code == 200
     user_id = bound.json()["data"]["user"]["id"]
@@ -83,7 +83,7 @@ async def test_wechat_login_marks_session_as_mp(client: AsyncClient, fake_wechat
     fake_wechat()
     bound = await client.post(
         "/api/v1/auth/wechat/bind",
-        json={"code": "c", "phone": _random_phone(), "password": PW},
+        json={"code": "c", "phone": _random_phone(), "password": PW, "register": True},
     )
     token = bound.json()["data"]["token"]
     import hashlib
@@ -114,12 +114,50 @@ async def test_wechat_login_not_configured(client: AsyncClient, monkeypatch) -> 
 # ---- A2 绑定 -----------------------------------------------------------------
 
 
+@pytest.mark.parametrize("registration_flag", [None, False])
+async def test_bind_unknown_phone_requires_confirmation_without_creating_account(
+    client: AsyncClient, fake_wechat, registration_flag
+) -> None:
+    from sqlalchemy import select
+
+    from app.core.database import async_session_maker
+    from app.models.user import User
+
+    ws = fake_wechat()
+    phone = _random_phone()
+    payload = {"code": "first-code", "phone": phone, "password": PW}
+    if registration_flag is not None:
+        payload["register"] = registration_flag
+    res = await client.post("/api/v1/auth/wechat/bind", json=payload)
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "REGISTRATION_REQUIRED"
+    assert res.json()["data"] is None
+    async with async_session_maker() as session:
+        by_phone = await session.execute(select(User).where(User.phone == phone))
+        by_wechat = await session.execute(select(User).where(User.wechat_openid == ws.openid))
+        assert by_phone.scalar_one_or_none() is None
+        assert by_wechat.scalar_one_or_none() is None
+    unbound = await client.post("/api/v1/auth/wechat/login", json={"code": "next-code"})
+    assert unbound.json()["data"]["bound"] is False
+
+    # 再次确认后才创建账号并绑定；重复确认也只返回同一个账号。
+    payload.update(code="confirmed-code", register=True)
+    created = await client.post("/api/v1/auth/wechat/bind", json=payload)
+    assert created.status_code == 200
+    assert created.json()["data"]["is_new"] is True
+    payload["code"] = "retry-code"
+    retried = await client.post("/api/v1/auth/wechat/bind", json=payload)
+    assert retried.status_code == 200
+    assert retried.json()["data"]["is_new"] is False
+    assert retried.json()["data"]["user"]["id"] == created.json()["data"]["user"]["id"]
+
+
 async def test_bind_registers_new_account(client: AsyncClient, fake_wechat) -> None:
     ws = fake_wechat()
     phone = _random_phone()
     res = await client.post(
         "/api/v1/auth/wechat/bind",
-        json={"code": "c", "phone": phone, "password": PW},
+        json={"code": "c", "phone": phone, "password": PW, "register": True},
     )
     assert res.status_code == 200
     data = res.json()["data"]
@@ -147,14 +185,15 @@ async def test_bind_existing_account(client: AsyncClient, fake_wechat) -> None:
     assert res.json()["data"]["is_new"] is False
 
 
-async def test_bind_wrong_password_rejected(client: AsyncClient, fake_wechat) -> None:
+@pytest.mark.parametrize("register", [False, True])
+async def test_bind_wrong_password_rejected(client: AsyncClient, fake_wechat, register) -> None:
     phone = _random_phone()
     await client.post("/api/v1/auth/login", json={"phone": phone, "password": PW})
 
     fake_wechat()
     res = await client.post(
         "/api/v1/auth/wechat/bind",
-        json={"code": "c", "phone": phone, "password": "wrongpass"},
+        json={"code": "c", "phone": phone, "password": "wrongpass", "register": register},
     )
     assert res.status_code == 401
 
@@ -164,14 +203,14 @@ async def test_bind_rejects_identity_already_bound_elsewhere(
 ) -> None:
     """一个微信身份只能绑一个 Wo 账号：拿另一个账号的凭据去绑，应该 409。
 
-    注意两个账号必须用**不同**的密码 —— 若密码恰好相同，那是「用 A 的密码登录
-    A」的合法路径（等价于普通密码登录），会走幂等返回而不是冲突。
+    即使密码相同，也必须核对手机号，不能忽略用户输入而登录另一个账号。
     """
     ws = fake_wechat()
-    await client.post(
+    bound = await client.post(
         "/api/v1/auth/wechat/bind",
-        json={"code": "c", "phone": _random_phone(), "password": PW},
+        json={"code": "c", "phone": _random_phone(), "password": PW, "register": True},
     )
+    assert bound.status_code == 200, bound.text
 
     other_phone = _random_phone()
     other_pw = "another-pass-456"
@@ -186,13 +225,33 @@ async def test_bind_rejects_identity_already_bound_elsewhere(
     assert ws.openid
 
 
+async def test_bind_different_phone_with_same_password_cannot_return_bound_account(
+    client: AsyncClient, fake_wechat
+) -> None:
+    fake_wechat()
+    phone = _random_phone()
+    first = await client.post(
+        "/api/v1/auth/wechat/bind",
+        json={"code": "create", "phone": phone, "password": PW, "register": True},
+    )
+    assert first.status_code == 200
+    other_phone = _random_phone()
+    assert other_phone != phone
+    res = await client.post(
+        "/api/v1/auth/wechat/bind",
+        json={"code": "other", "phone": other_phone, "password": PW},
+    )
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "WECHAT_OPENID_BOUND"
+
+
 async def test_bind_is_idempotent_on_retry(client: AsyncClient, fake_wechat) -> None:
     """重复绑定（用户手抖点两次）不该报错，应该回到同一个账号。"""
     ws = fake_wechat()
     phone = _random_phone()
     first = await client.post(
         "/api/v1/auth/wechat/bind",
-        json={"code": "c", "phone": phone, "password": PW},
+        json={"code": "c", "phone": phone, "password": PW, "register": True},
     )
     second = await client.post(
         "/api/v1/auth/wechat/bind",
@@ -240,10 +299,12 @@ async def test_me_wechat_binding_state(
     assert before.json()["data"] == {"bound": False, "has_unionid": False}
 
     fake_wechat()
-    await client.post(
+    bound = await client.post(
         "/api/v1/auth/wechat/bind",
-        json={"code": "c", "phone": _random_phone(), "password": PW},
+        json={"code": "c", "phone": _random_phone(), "password": PW, "register": True},
     )
+    assert bound.status_code == 200, bound.text
+    assert bound.json()["data"]["is_new"] is True
     # 换一个账号验证未绑定态不受影响
     after = await client.get("/api/v1/me/wechat", headers=headers)
     assert after.json()["data"]["bound"] is False
@@ -258,7 +319,7 @@ async def test_unbind_wechat_revokes_mp_sessions(client: AsyncClient, fake_wecha
     fake_wechat()
     bound = await client.post(
         "/api/v1/auth/wechat/bind",
-        json={"code": "c", "phone": _random_phone(), "password": PW},
+        json={"code": "c", "phone": _random_phone(), "password": PW, "register": True},
     )
     token = bound.json()["data"]["token"]
     user_id = bound.json()["data"]["user"]["id"]

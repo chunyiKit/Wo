@@ -90,8 +90,8 @@ DELETE /families/{fid}/plugins/memory/memories/{mid}/comments/{cid}   删留言
 | # | Method | Path | 说明 | Phase |
 |---|---|---|---|---|
 | A1 | POST | `/api/v1/auth/wechat/login` | `{code}` → 后端用 appid/secret 换 `jscode2session` 得 openid/unionid。已绑定 → 签发 token 返回 `{user, token}`；未绑定 → `{bound:false, ticket}` | P0 |
-| A2 | POST | `/api/v1/auth/wechat/bind` | 带 Bearer（手机号密码已登录）→ `{code}` → 绑定 openid 到当前用户 | P0 |
-| A3 | POST | `/api/v1/auth/wechat/register` | `{code, phone, password, display_name?}` → 新注册 + 绑定 | P0 |
+| A2 | POST | `/api/v1/auth/wechat/bind` | `{code, phone, password, register?}` 登录并绑定微信。新号码确认密码后需传 `register: true` 才能创建账号 | P0 |
+| A3 | — | 复用 A2 | 注册页也调用 A2，无独立注册接口 | P0 |
 | A4 | GET | `/api/v1/me/wechat` | 当前用户微信绑定状态 | P0 |
 | A5 | DELETE | `/api/v1/me/wechat` | 解绑（须保留手机/密码任一登录因子） | P0 |
 | A6 | POST | `/api/v1/auth/wechat/bind-ticket` | App 端已登录态申请一次性绑定码 → `{ticket, expires_at}`（配合 App 内展示二维码） | P4 |
@@ -235,14 +235,14 @@ services/memory.js   回忆插件接口
 | `app/api/v1/routes/wechat.py` | A1 / A2 / A4 / A5 四个端点（带 per-IP 限流） |
 | `alembic/versions/c1d2e3f4a5b6_...` | 对应迁移 |
 
-策略 A 下**后端不做 A3（独立注册端点）**：A2 直接复用 `login_or_register`，
-与 App「未知手机号自动注册」的语义保持一致。
+策略 A 下**后端不做 A3（独立注册端点）**：A2 的 `register` 默认是 `false`，
+未知手机号返回 `409 REGISTRATION_REQUIRED`，不创建用户或绑定。登录页收到后
+展开第三行确认密码，前端校验一致，再重新取得微信 code，携带 `register: true`
+提交 A2，才允许注册。修改手机号时重置该步骤，修改密码时清空确认密码。
 
-> **前端仍然拆成了登录页 / 注册页两页**（`pages/bind` + `pages/register`，底部小字
-> 互相切换），确认密码只在客户端比对。两页提交的是同一个 A2，靠响应里的 `is_new`
-> 区分结果并给出诚实提示 —— 「手机号没人用过 → 已为你创建」「号码已注册 → 已为你登录」。
-> 代价是：注册页也能登录、登录页也会注册，这是共用 `login_or_register` 的固有语义，
-> 要彻底分开就必须做 A3。当时权衡后选择不动后端（不改鉴权语义、不需要重新部署）。
+> `pages/bind` 与 `pages/register` 保留底部切换入口，独立注册页也必须先确认密码，
+> 再显式允许注册。已有账号始终验证密码；传 `register: true` 不能覆盖已有账号密码。
+> App 的 `/auth/login` 保持原有语义，小程序通过 A2 的显式标记控制创建账号。
 
 `resolve_user_id` 里「必须有 `password_hash`」的校验**保持不变** —— 策略 A 保证
 微信绑定用户一定走过手机号 + 密码，必然带密码。当初记这个坑的前提（免密注册）

@@ -50,6 +50,13 @@
   color: var(--danger);
 }
 
+.registration-hint {
+  margin: 0 48rpx 24rpx;
+  font-size: 28rpx;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
 .submit {
   margin: 16rpx 48rpx 0;
 }

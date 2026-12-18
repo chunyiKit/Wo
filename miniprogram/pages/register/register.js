@@ -1,9 +1,8 @@
 // 注册页：手机号 + 密码 + 确认密码，创建一个新 Wo 账号并把当前微信身份绑上去。
 // 底部小字返回登录页（pages/bind）。
 //
-// 后端没有独立的注册端点 —— `/auth/wechat/bind` 内部是 login_or_register（与 App
-// 的 `/auth/login` 同语义），所以这里提交的是同一个接口。由此带来两处必须诚实
-// 处理的地方：
+// 登录与注册共用 `/auth/wechat/bind`；注册页确认两次密码一致后显式传 register=true。
+// 返回结果分为两种：
 //
 //   1. 手机号没人注册过 → 服务端建号并返回 is_new=true，正常路径
 //   2. 手机号已经注册过 → 服务端按登录处理并返回 is_new=false
@@ -76,7 +75,7 @@ Page({
     this.setData({ loading: true, error: '' });
     wx.showLoading({ title: '正在注册', mask: true });
     try {
-      const res = await bindWithPhone(phone, password);
+      const res = await bindWithPhone(phone, password, true);
       wx.hideLoading();
       app.setToken(res.token);
       await app.refresh();

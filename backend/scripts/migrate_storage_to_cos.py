@@ -91,9 +91,7 @@ async def _migrate(prefix: str | None, dry_run: bool) -> tuple[int, int, int]:
         if prefix and not key.startswith(prefix.rstrip("/") + "/") and key != prefix:
             continue
 
-        # Skip the app-release directory — APK distribution has its own
-        # public-read upload path (app.core.cos), and re-uploading the APK
-        # here would mark it private and break /app/download.
+        # APK 有独立的发布流程及对象命名；不迁移本地发布文件和 manifest。
         if key.startswith("app-release/"):
             continue
 

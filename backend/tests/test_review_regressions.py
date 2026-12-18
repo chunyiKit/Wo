@@ -136,12 +136,17 @@ async def test_bind_revalidates_account_and_credentials_after_lock(
     mutation,
 ):
     uid, token = await authenticated_account_factory()
+    phone = "139" + str(uuid.uuid4().int % 100000000).zfill(8)
+    async with async_session_maker() as session:
+        user = await session.get(User, uid)
+        user.phone = phone
+        await session.commit()
     await bound_identity(monkeypatch, uid)
     entered, release = pause_first(monkeypatch, wechat_routes, "_locked_user")
     pending = asyncio.create_task(
         client.post(
             "/api/v1/auth/wechat/bind",
-            json={"code": "one-shot", "phone": "13900000001", "password": PASSWORD},
+            json={"code": "one-shot", "phone": phone, "password": PASSWORD},
         )
     )
     try:

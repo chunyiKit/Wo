@@ -41,10 +41,8 @@ class Settings(BaseSettings):
     app_release_max_bytes: int = 200 * 1024 * 1024
 
     # ---- COS (腾讯云对象存储) for APK distribution ------------------------
-    # When `cos_bucket` is set, published APKs upload to COS and clients fetch
-    # them directly from the COS public domain — offloading download bandwidth
-    # from the single CVM. Left blank in dev/tests so the local-disk fallback
-    # path keeps working unchanged.
+    # 配齐 COS 配置后，APK 私有上传，下载时动态签名并跳转 COS。
+    # 文件流量不经过 CVM；开发/测试留空则新发布走本地盘。
     cos_bucket: str = ""            # e.g. wo-app-1258101097 (含 APPID 后缀)
     cos_region: str = ""            # e.g. ap-shanghai
     cos_secret_id: str = ""         # CAM 子账号 SecretId

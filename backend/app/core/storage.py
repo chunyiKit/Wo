@@ -6,8 +6,7 @@ in storage and we record only the metadata + storage key. Two backends:
 - `LocalStorage` for dev/tests: files under `STORAGE_ROOT` on the local
   filesystem.
 - `COSStorage` for prod: objects in a Tencent Cloud COS bucket, written with
-  per-object ACL `private` so the bucket-default `public-read` (used by the
-  APK release flow) doesn't accidentally expose family photos. Reads are
+  per-object ACL `private`. Reads are
   served via short-lived presigned URLs the routes 302-redirect to, which
   offloads the actual byte transfer from this CVM to COS.
 
@@ -24,12 +23,8 @@ Reads and writes can both be offloaded to COS:
   content type, its ACL (`private`) and a `content-length-range`, so a holder
   of the ticket can only ever write exactly the object we intended.
 
-Family content (photos, videos, avatars) goes through this abstraction. The
-APK release flow has its own COS client in `app.core.cos` because it needs
-**public-read** uploads (so any client can download without auth), and bakes
-the public URL into the version manifest. Mixing both concerns into one
-storage class would force every put-site to pass an ACL flag — keeping them
-separate makes the dangerous default (private) impossible to forget.
+家庭媒体使用此抽象；APK 发布使用 `app.core.cos` 从磁盘分块上传。
+两者均私有上传、临时签名下载，APK manifest 仅保存对象位置。
 """
 
 from __future__ import annotations
@@ -415,9 +410,7 @@ def build_post_policy(
     policy = {
         "expiration": expiration,
         "conditions": [
-            # Objects stay private even though the bucket defaults to
-            # public-read for the APK flow — family photos must never inherit
-            # that.
+            # 直传对象始终私有，不依赖桶的默认权限。
             {"acl": "private"},
             {"bucket": bucket},
             ["content-length-range", 1, max_bytes],

@@ -57,12 +57,30 @@ cp backend/deploy/env/deploy.env.example backend/deploy/env/deploy.env
    COS_SECRET_KEY=<CAM 子账号 SecretKey>
    ```
 
-   - Bucket 设为「公有读 / 私有写」。
-   - 密钥用 **CAM 子账号** 单独建一对，权限只给 `cos:PutObject` 到这个 bucket；
-     不要用主账号密钥。
-   - 留空 = 退化回本地盘 + `/app/download`（开发/测试默认即此）。
+   - Bucket 设为「私有读写」。APK 上传也显式设置对象 ACL 为 `private`。
+   - 密钥用 **CAM 子账号** 单独建一对，权限限定到该 bucket 及业务前缀，覆盖
+     对象读取、写入、删除和 APK 分块上传；不能再仅授予 `cos:PutObject`，
+     下载签名对应的账号必须具备 `cos:GetObject`。不要用主账号密钥。
+   - `/app/version` 返回稳定的 `/api/v1/app/download?v=N`；实际下载时后端生成
+     有效期 1 小时的签名链接并 302 跳转 COS，响应带 `Cache-Control: no-store`。
+     APK 字节仍由 COS 直接传给客户端，后端只处理跳转。
+   - 留空 = 新发布退化回本地盘 + `/app/download`（开发/测试默认即此）；
+     已发布的 COS 版本仍需要有效的 COS 配置才能下载。
    - 配置变更后 `sudo systemctl restart wo-backend` 生效。下一次 `release.sh`
      发布即会把 APK 推到 COS。
+
+   从公有读迁移到私有读写时：
+
+   1. 先确认 CAM 读取权限并部署新版后端，验证 `/app/version` 返回后端下载入口，
+      `/app/download` 返回带签名的 COS 跳转，且能够完整下载 APK。
+   2. 再把桶设为私有读写，检查并移除 Bucket Policy、目录权限和对象 ACL 中的
+      匿名读取授权；历史 APK 对象应继承私有桶权限或显式设为私有。
+   3. 验证无签名的 APK URL 返回 403，重新访问下载入口仍能下载；同时抽查头像、
+      回忆图片及图片直传。已打开的旧更新弹窗需重新检查更新以取得新入口。
+
+   旧 `manifest.json` 中的 `cos_url` 会作为对象位置动态签名，无需重新发布 APK。
+   临时签名不会写入 manifest。修改 `COS_APK_PREFIX` 不影响旧版本下载；若更换
+   bucket 或 region，必须同步迁移对象和 manifest，否则下载接口返回 503。
 
 4. （插件相关，按需）在 `/etc/wo/app.env` 配第三方服务密钥，留空则对应功能自动降级、
    不影响其它功能。完整清单见 `backend/deploy/env/app.env.example`：
@@ -163,7 +181,7 @@ bash backend/deploy/check-version.sh
 
 | 方法 | 路径 | 鉴权 | 用途 |
 |------|------|------|------|
-| GET  | `/api/v1/app/version`  | 无 | 取最新版本元信息；未发布时 `data` 为 `null`。配了 COS 时 `download_url` 为 COS 公共直链 |
+| GET  | `/api/v1/app/version`  | 无 | 取最新版本元信息，未发布时 `data` 为 `null`。`download_url` 为 `/api/v1/app/download?v=N` |
 | GET  | `/api/v1/app/download` | 无 | 本地模式：流式下载 APK；COS 模式：302 重定向到 COS（兼容旧版 App） |
 | POST | `/api/v1/app/release`  | `X-Release-Token` | 发布/覆盖最新 release。配了 COS 时直接传到对象存储 |
 

@@ -39,17 +39,17 @@ async function silentLogin() {
 }
 
 /**
- * 手机号 + 密码登录（或注册）并绑定当前微信身份。
- * 返回 {user, token, is_new}。
+ * 手机号 + 密码登录并绑定当前微信身份。确认密码后显式传 register=true 才允许注册。
+ * 返回 {user, token, is_new}；未知手机号未确认时抛出 REGISTRATION_REQUIRED。
  */
-async function bindWithPhone(phone, password) {
+async function bindWithPhone(phone, password, register = false) {
   const scope = snapshot();
   const code = await loginCode();
   assertCurrent(scope);
   const res = await request({
     url: '/auth/wechat/bind',
     method: 'POST',
-    data: { code, phone: (phone || '').trim(), password },
+    data: { code, phone: (phone || '').trim(), password, register },
   });
   assertCurrent(scope);
   return res;

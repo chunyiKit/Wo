@@ -230,6 +230,10 @@ async def test_plant_mute_keeps_history_and_other_members_receiving(
     owner = await _register_user(client)
     member = await _register_user(client)
     fid = await _new_family(client, owner)
+    installed = await client.post(
+        f"/api/v1/families/{fid}/plugins", json={"plugin_id": "plant"}, headers=owner
+    )
+    assert installed.status_code == 201, installed.text
     invite = (
         await client.post(
             f"/api/v1/families/{fid}/invitations",
@@ -264,20 +268,21 @@ async def test_plant_mute_keeps_history_and_other_members_receiving(
 
     async with async_session_maker() as session:
         unread_before = await notification_service.count_unread(session, owner_id)
+        today = date.today()
         plant = Plant(
             family_id=family_id,
             name="蓝雪花",
             water_interval_days=2,
             fert_interval_days=7,
-            next_water_due=date.today(),
-            next_fert_due=date.today(),
+            next_water_due=today,
+            next_fert_due=today,
         )
         session.add(plant)
         await session.commit()
-        await check_due_plants(session, today=date.today())
+        await check_due_plants(session, today=today, family_id=family_id)
         await session.refresh(plant)
-        assert plant.next_water_due > date.today()
-        assert plant.next_fert_due > date.today()
+        assert plant.next_water_due > today
+        assert plant.next_fert_due > today
         notes = list(
             (
                 await session.execute(
