@@ -32,6 +32,7 @@ from app.plugins.plant.uploads import run_upload_cleanup
 from app.plugins.retirement.reminders import run_retirement_loop
 from app.plugins.stock.reminders import run_stock_weekly_loop
 from app.plugins.subscription.reminders import run_subscription_reminder_loop
+from app.plugins.wealth.reminders import run_wealth_sync_loop
 from app.services.anniversary_wechat import run_wechat_subscribe_loop
 from app.services.calendar_wechat import run_calendar_wechat_loop
 from app.services.chore_wechat import run_chore_wechat_loop
@@ -80,6 +81,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks.append(asyncio.create_task(run_retirement_loop(stop)))
     if settings.expiry_reminder_enabled:
         tasks.append(asyncio.create_task(run_expiry_reminder_loop(stop)))
+    if settings.wealth_sync_enabled:
+        tasks.append(asyncio.create_task(run_wealth_sync_loop(stop)))
 
     try:
         yield

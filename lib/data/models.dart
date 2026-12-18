@@ -2589,3 +2589,858 @@ class PetRecordPage {
   final String? cursor;
   final int total;
 }
+
+// ── 家庭理财（wealth）──────────────────────────────────────────────────────
+
+class WealthBucketTarget {
+  const WealthBucketTarget({
+    required this.code,
+    required this.label,
+    required this.targetPct,
+    this.emoji = '📦',
+  });
+
+  final String code;
+  final String label;
+  final double targetPct;
+  final String emoji;
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'label': label,
+        'target_pct': targetPct,
+        'emoji': emoji,
+      };
+
+  factory WealthBucketTarget.fromJson(Map<String, dynamic> j) =>
+      WealthBucketTarget(
+        code: j['code'] as String? ?? '',
+        label: j['label'] as String? ?? '',
+        targetPct: _parseNum(j['target_pct']),
+        emoji: j['emoji'] as String? ?? '📦',
+      );
+}
+
+class WealthValuationThresholds {
+  const WealthValuationThresholds({
+    this.deepGreenMax = 20,
+    this.lightGreenMax = 40,
+    this.yellowMax = 70,
+    this.orangeMax = 80,
+    this.erpHighMin = 80,
+  });
+
+  final int deepGreenMax;
+  final int lightGreenMax;
+  final int yellowMax;
+  final int orangeMax;
+  final int erpHighMin;
+
+  Map<String, dynamic> toJson() => {
+        'deep_green_max': deepGreenMax,
+        'light_green_max': lightGreenMax,
+        'yellow_max': yellowMax,
+        'orange_max': orangeMax,
+        'erp_high_min': erpHighMin,
+      };
+
+  factory WealthValuationThresholds.fromJson(Map<String, dynamic> j) =>
+      WealthValuationThresholds(
+        deepGreenMax: (j['deep_green_max'] as num?)?.toInt() ?? 20,
+        lightGreenMax: (j['light_green_max'] as num?)?.toInt() ?? 40,
+        yellowMax: (j['yellow_max'] as num?)?.toInt() ?? 70,
+        orangeMax: (j['orange_max'] as num?)?.toInt() ?? 80,
+        erpHighMin: (j['erp_high_min'] as num?)?.toInt() ?? 80,
+      );
+}
+
+class WealthConfig {
+  const WealthConfig({
+    required this.emergencyFundTarget,
+    required this.livingExpenseMonths,
+    required this.monthlyInvestRatio,
+    required this.rebalanceDriftPct,
+    required this.qdiiMaxPremiumPct,
+    required this.targetAllocations,
+    required this.valuationThresholds,
+    this.updatedAt,
+  });
+
+  final double emergencyFundTarget;
+  final int livingExpenseMonths;
+  final double monthlyInvestRatio;
+  final double rebalanceDriftPct;
+  final double qdiiMaxPremiumPct;
+  final List<WealthBucketTarget> targetAllocations;
+  final WealthValuationThresholds valuationThresholds;
+  final DateTime? updatedAt;
+
+  factory WealthConfig.fromJson(Map<String, dynamic> j) => WealthConfig(
+        emergencyFundTarget: _parseNum(j['emergency_fund_target']),
+        livingExpenseMonths: (j['living_expense_months'] as num?)?.toInt() ?? 6,
+        monthlyInvestRatio: _parseNumOrNull(j['monthly_invest_ratio']) ?? 1.0,
+        rebalanceDriftPct: _parseNumOrNull(j['rebalance_drift_pct']) ?? 5.0,
+        qdiiMaxPremiumPct: _parseNumOrNull(j['qdii_max_premium_pct']) ?? 2.5,
+        targetAllocations: ((j['target_allocations'] as List?) ?? const [])
+            .map((e) => WealthBucketTarget.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        valuationThresholds: j['valuation_thresholds'] == null
+            ? const WealthValuationThresholds()
+            : WealthValuationThresholds.fromJson(
+                j['valuation_thresholds'] as Map<String, dynamic>,
+              ),
+        updatedAt: _parseDate(j['updated_at']),
+      );
+}
+
+class WealthHolding {
+  const WealthHolding({
+    required this.id,
+    required this.familyId,
+    required this.name,
+    this.code,
+    required this.channel,
+    required this.shareClass,
+    required this.bucket,
+    this.ownerLabel,
+    required this.marketValue,
+    required this.costBasis,
+    required this.holdingPnl,
+    this.pnlPct,
+    this.shares,
+    this.unitCost,
+    this.currentPrice,
+    this.exitTargetNote,
+    this.autoDcaActive = false,
+    this.takeProfitPct,
+    this.stopLossPct,
+    this.fundamentalStatus = 'healthy',
+    this.fundamentalNote,
+    this.fundamentalUpdatedAt,
+    this.createdAt,
+    this.updatedAt,
+    this.creatorName,
+    this.creatorEmoji,
+    this.creatorAvatarUrl,
+  });
+
+  final String id;
+  final String familyId;
+  final String name;
+  final String? code;
+  final String channel;
+  final String shareClass;
+  final String bucket;
+  final String? ownerLabel;
+  final double marketValue;
+  final double costBasis;
+  final double holdingPnl;
+  final double? pnlPct;
+  final double? shares;
+  final double? unitCost;
+  final double? currentPrice;
+  final String? exitTargetNote;
+  final bool autoDcaActive;
+  final double? takeProfitPct;
+  final double? stopLossPct;
+  final String fundamentalStatus;
+  final String? fundamentalNote;
+  final DateTime? fundamentalUpdatedAt;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final String? creatorName;
+  final String? creatorEmoji;
+  final String? creatorAvatarUrl;
+
+  factory WealthHolding.fromJson(Map<String, dynamic> j) => WealthHolding(
+        id: j['id'] as String,
+        familyId: j['family_id'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        code: j['code'] as String?,
+        channel: j['channel'] as String? ?? 'broker',
+        shareClass: j['share_class'] as String? ?? 'etf',
+        bucket: j['bucket'] as String? ?? 'cn_broad',
+        ownerLabel: j['owner_label'] as String?,
+        marketValue: _parseNum(j['market_value']),
+        costBasis: _parseNum(j['cost_basis']),
+        holdingPnl: _parseNum(j['holding_pnl']),
+        pnlPct: _parseNumOrNull(j['pnl_pct']),
+        shares: _parseNumOrNull(j['shares']),
+        unitCost: _parseNumOrNull(j['unit_cost']),
+        currentPrice: _parseNumOrNull(j['current_price']),
+        exitTargetNote: j['exit_target_note'] as String?,
+        autoDcaActive: j['auto_dca_active'] as bool? ?? false,
+        takeProfitPct: _parseNumOrNull(j['take_profit_pct']),
+        stopLossPct: _parseNumOrNull(j['stop_loss_pct']),
+        fundamentalStatus: j['fundamental_status'] as String? ?? 'healthy',
+        fundamentalNote: j['fundamental_note'] as String?,
+        fundamentalUpdatedAt: _parseDate(j['fundamental_updated_at']),
+        createdAt: _parseDate(j['created_at']),
+        updatedAt: _parseDate(j['updated_at']),
+        creatorName: j['creator_name'] as String?,
+        creatorEmoji: j['creator_emoji'] as String?,
+        creatorAvatarUrl: j['creator_avatar_url'] as String?,
+      );
+}
+
+class WealthHoldingScanDraft {
+  const WealthHoldingScanDraft({
+    required this.name,
+    this.code,
+    required this.channel,
+    required this.shareClass,
+    required this.bucket,
+    this.ownerLabel,
+    required this.marketValue,
+    required this.costBasis,
+    required this.holdingPnl,
+    this.shares,
+    this.unitCost,
+    this.currentPrice,
+    this.autoDcaActive = false,
+    this.matchedHoldingId,
+    this.matchedHoldingName,
+    this.previousMarketValue,
+  });
+
+  final String name;
+  final String? code;
+  final String channel;
+  final String shareClass;
+  final String bucket;
+  final String? ownerLabel;
+  final double marketValue;
+  final double costBasis;
+  final double holdingPnl;
+  final double? shares;
+  final double? unitCost;
+  final double? currentPrice;
+  final bool autoDcaActive;
+  final String? matchedHoldingId;
+  final String? matchedHoldingName;
+  final double? previousMarketValue;
+
+  WealthHoldingScanDraft copyWith({
+    String? name,
+    String? code,
+    String? channel,
+    String? shareClass,
+    String? bucket,
+    String? ownerLabel,
+    double? marketValue,
+    double? holdingPnl,
+    bool? autoDcaActive,
+  }) =>
+      WealthHoldingScanDraft(
+        name: name ?? this.name,
+        code: code ?? this.code,
+        channel: channel ?? this.channel,
+        shareClass: shareClass ?? this.shareClass,
+        bucket: bucket ?? this.bucket,
+        ownerLabel: ownerLabel ?? this.ownerLabel,
+        marketValue: marketValue ?? this.marketValue,
+        costBasis: (marketValue ?? this.marketValue) -
+            (holdingPnl ?? this.holdingPnl),
+        holdingPnl: holdingPnl ?? this.holdingPnl,
+        shares: shares,
+        unitCost: unitCost,
+        currentPrice: currentPrice,
+        autoDcaActive: autoDcaActive ?? this.autoDcaActive,
+        matchedHoldingId: matchedHoldingId,
+        matchedHoldingName: matchedHoldingName,
+        previousMarketValue: previousMarketValue,
+      );
+
+  Map<String, dynamic> toUpsertJson() => {
+        if (matchedHoldingId != null) 'matched_holding_id': matchedHoldingId,
+        'name': name,
+        if (code != null && code!.isNotEmpty) 'code': code,
+        'channel': channel,
+        'share_class': shareClass,
+        'bucket': bucket,
+        if (ownerLabel != null && ownerLabel!.isNotEmpty)
+          'owner_label': ownerLabel,
+        'market_value': marketValue,
+        'holding_pnl': holdingPnl,
+        if (shares != null) 'shares': shares,
+        if (unitCost != null) 'unit_cost': unitCost,
+        if (currentPrice != null) 'current_price': currentPrice,
+        'auto_dca_active': autoDcaActive,
+      };
+
+  factory WealthHoldingScanDraft.fromJson(Map<String, dynamic> j) =>
+      WealthHoldingScanDraft(
+        name: j['name'] as String? ?? '',
+        code: j['code'] as String?,
+        channel: j['channel'] as String? ?? 'broker',
+        shareClass: j['share_class'] as String? ?? 'etf',
+        bucket: j['bucket'] as String? ?? 'cn_broad',
+        ownerLabel: j['owner_label'] as String?,
+        marketValue: _parseNum(j['market_value']),
+        costBasis: _parseNum(j['cost_basis']),
+        holdingPnl: _parseNum(j['holding_pnl']),
+        shares: _parseNumOrNull(j['shares']),
+        unitCost: _parseNumOrNull(j['unit_cost']),
+        currentPrice: _parseNumOrNull(j['current_price']),
+        autoDcaActive: j['auto_dca_active'] as bool? ?? false,
+        matchedHoldingId: j['matched_holding_id'] as String?,
+        matchedHoldingName: j['matched_holding_name'] as String?,
+        previousMarketValue: _parseNumOrNull(j['previous_market_value']),
+      );
+}
+
+class WealthHoldingScanResult {
+  const WealthHoldingScanResult({
+    required this.items,
+    required this.warnings,
+  });
+
+  final List<WealthHoldingScanDraft> items;
+  final List<String> warnings;
+
+  factory WealthHoldingScanResult.fromJson(Map<String, dynamic> j) =>
+      WealthHoldingScanResult(
+        items: ((j['items'] as List?) ?? const [])
+            .map((e) =>
+                WealthHoldingScanDraft.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        warnings: ((j['warnings'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+      );
+}
+
+class WealthBatchUpsertResult {
+  const WealthBatchUpsertResult({
+    required this.created,
+    required this.updated,
+    required this.holdings,
+  });
+
+  final int created;
+  final int updated;
+  final List<WealthHolding> holdings;
+
+  factory WealthBatchUpsertResult.fromJson(Map<String, dynamic> j) =>
+      WealthBatchUpsertResult(
+        created: (j['created'] as num?)?.toInt() ?? 0,
+        updated: (j['updated'] as num?)?.toInt() ?? 0,
+        holdings: ((j['holdings'] as List?) ?? const [])
+            .map((e) => WealthHolding.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class WealthWatchItem {
+  const WealthWatchItem({
+    required this.id,
+    required this.familyId,
+    required this.code,
+    required this.name,
+    required this.bucket,
+    required this.valuationKind,
+    this.indexCode,
+    this.latestPrice,
+    this.changePct,
+    this.pe,
+    this.pePercentile10y,
+    this.pb,
+    this.pbPercentile10y,
+    this.dividendYield,
+    this.china10yYield,
+    this.erpPct,
+    this.erpPercentile10y,
+    this.ma250DeviationPct,
+    this.qdiiPremiumPct,
+    required this.signalLevel,
+    required this.dcaMultiplier,
+    this.signalReason,
+    this.dataSource,
+    this.lastSyncedAt,
+  });
+
+  final String id;
+  final String familyId;
+  final String code;
+  final String name;
+  final String bucket;
+  final String valuationKind;
+  final String? indexCode;
+  final double? latestPrice;
+  final double? changePct;
+  final double? pe;
+  final double? pePercentile10y;
+  final double? pb;
+  final double? pbPercentile10y;
+  final double? dividendYield;
+  final double? china10yYield;
+  final double? erpPct;
+  final double? erpPercentile10y;
+  final double? ma250DeviationPct;
+  final double? qdiiPremiumPct;
+  final String signalLevel;
+  final double dcaMultiplier;
+  final String? signalReason;
+  final String? dataSource;
+  final DateTime? lastSyncedAt;
+
+  factory WealthWatchItem.fromJson(Map<String, dynamic> j) => WealthWatchItem(
+        id: j['id'] as String,
+        familyId: j['family_id'] as String? ?? '',
+        code: j['code'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        bucket: j['bucket'] as String? ?? 'cn_broad',
+        valuationKind: j['valuation_kind'] as String? ?? 'cn_index',
+        indexCode: j['index_code'] as String?,
+        latestPrice: _parseNumOrNull(j['latest_price']),
+        changePct: _parseNumOrNull(j['change_pct']),
+        pe: _parseNumOrNull(j['pe']),
+        pePercentile10y: _parseNumOrNull(j['pe_percentile_10y']),
+        pb: _parseNumOrNull(j['pb']),
+        pbPercentile10y: _parseNumOrNull(j['pb_percentile_10y']),
+        dividendYield: _parseNumOrNull(j['dividend_yield']),
+        china10yYield: _parseNumOrNull(j['china_10y_yield']),
+        erpPct: _parseNumOrNull(j['erp_pct']),
+        erpPercentile10y: _parseNumOrNull(j['erp_percentile_10y']),
+        ma250DeviationPct: _parseNumOrNull(j['ma250_deviation_pct']),
+        qdiiPremiumPct: _parseNumOrNull(j['qdii_premium_pct']),
+        signalLevel: j['signal_level'] as String? ?? 'neutral',
+        dcaMultiplier: _parseNumOrNull(j['dca_multiplier']) ?? 1.0,
+        signalReason: j['signal_reason'] as String?,
+        dataSource: j['data_source'] as String?,
+        lastSyncedAt: _parseDate(j['last_synced_at']),
+      );
+}
+
+class WealthBucketBreakdown {
+  const WealthBucketBreakdown({
+    required this.code,
+    required this.label,
+    required this.emoji,
+    required this.targetPct,
+    required this.actualValue,
+    required this.actualPct,
+    required this.driftPct,
+    required this.holdingCount,
+    required this.totalPnl,
+    required this.needsRebalance,
+    required this.signalLevel,
+  });
+
+  final String code;
+  final String label;
+  final String emoji;
+  final double targetPct;
+  final double actualValue;
+  final double actualPct;
+  final double driftPct;
+  final int holdingCount;
+  final double totalPnl;
+  final bool needsRebalance;
+  final String signalLevel;
+
+  factory WealthBucketBreakdown.fromJson(Map<String, dynamic> j) =>
+      WealthBucketBreakdown(
+        code: j['code'] as String? ?? '',
+        label: j['label'] as String? ?? '',
+        emoji: j['emoji'] as String? ?? '📦',
+        targetPct: _parseNum(j['target_pct']),
+        actualValue: _parseNum(j['actual_value']),
+        actualPct: _parseNum(j['actual_pct']),
+        driftPct: _parseNum(j['drift_pct']),
+        holdingCount: (j['holding_count'] as num?)?.toInt() ?? 0,
+        totalPnl: _parseNum(j['total_pnl']),
+        needsRebalance: j['needs_rebalance'] as bool? ?? false,
+        signalLevel: j['signal_level'] as String? ?? 'neutral',
+      );
+}
+
+class WealthHoldingWarning {
+  const WealthHoldingWarning({
+    required this.kind,
+    required this.severity,
+    required this.title,
+    required this.detail,
+  });
+
+  final String kind;
+  final String severity;
+  final String title;
+  final String detail;
+
+  factory WealthHoldingWarning.fromJson(Map<String, dynamic> j) =>
+      WealthHoldingWarning(
+        kind: j['kind'] as String? ?? '',
+        severity: j['severity'] as String? ?? 'info',
+        title: j['title'] as String? ?? '',
+        detail: j['detail'] as String? ?? '',
+      );
+}
+
+class WealthPaydayItem {
+  const WealthPaydayItem({
+    required this.bucket,
+    required this.label,
+    required this.emoji,
+    required this.suggestedAmount,
+    required this.signalLevel,
+    required this.reason,
+  });
+
+  final String bucket;
+  final String label;
+  final String emoji;
+  final double suggestedAmount;
+  final String signalLevel;
+  final String reason;
+
+  factory WealthPaydayItem.fromJson(Map<String, dynamic> j) => WealthPaydayItem(
+        bucket: j['bucket'] as String? ?? '',
+        label: j['label'] as String? ?? '',
+        emoji: j['emoji'] as String? ?? '📦',
+        suggestedAmount: _parseNum(j['suggested_amount']),
+        signalLevel: j['signal_level'] as String? ?? 'neutral',
+        reason: j['reason'] as String? ?? '',
+      );
+}
+
+class WealthPaydayPlan {
+  const WealthPaydayPlan({
+    required this.monthlySurplus,
+    required this.investableAmount,
+    required this.safetyTopUp,
+    required this.allocations,
+    required this.note,
+  });
+
+  final double monthlySurplus;
+  final double investableAmount;
+  final double safetyTopUp;
+  final List<WealthPaydayItem> allocations;
+  final String note;
+
+  factory WealthPaydayPlan.fromJson(Map<String, dynamic> j) => WealthPaydayPlan(
+        monthlySurplus: _parseNum(j['monthly_surplus']),
+        investableAmount: _parseNum(j['investable_amount']),
+        safetyTopUp: _parseNum(j['safety_top_up']),
+        allocations: ((j['allocations'] as List?) ?? const [])
+            .map((e) => WealthPaydayItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        note: j['note'] as String? ?? '',
+      );
+}
+
+class WealthBriefingNewsItem {
+  const WealthBriefingNewsItem({
+    required this.category,
+    required this.headline,
+    required this.impact,
+    this.source,
+  });
+
+  final String category;
+  final String headline;
+  final String impact;
+  final String? source;
+
+  factory WealthBriefingNewsItem.fromJson(Map<String, dynamic> j) =>
+      WealthBriefingNewsItem(
+        category: j['category'] as String? ?? '',
+        headline: j['headline'] as String? ?? '',
+        impact: j['impact'] as String? ?? '',
+        source: j['source'] as String?,
+      );
+}
+
+class WealthBriefingActionItem {
+  const WealthBriefingActionItem({
+    required this.bucket,
+    required this.action,
+    this.amountHint,
+    required this.reason,
+    required this.priority,
+  });
+
+  final String bucket;
+  final String action;
+  final String? amountHint;
+  final String reason;
+  final String priority;
+
+  factory WealthBriefingActionItem.fromJson(Map<String, dynamic> j) =>
+      WealthBriefingActionItem(
+        bucket: j['bucket'] as String? ?? '',
+        action: j['action'] as String? ?? '',
+        amountHint: j['amount_hint'] as String?,
+        reason: j['reason'] as String? ?? '',
+        priority: j['priority'] as String? ?? 'medium',
+      );
+}
+
+class WealthBriefing {
+  const WealthBriefing({
+    required this.id,
+    required this.familyId,
+    required this.periodLabel,
+    required this.title,
+    required this.marketTemperature,
+    required this.summary,
+    required this.newsHighlights,
+    required this.actionItems,
+    this.legacyExitNotes,
+    required this.riskWarnings,
+    required this.rawMarkdown,
+    required this.modelName,
+    required this.source,
+    this.createdAt,
+    this.creatorName,
+    this.creatorEmoji,
+    this.creatorAvatarUrl,
+  });
+
+  final String id;
+  final String familyId;
+  final String periodLabel;
+  final String title;
+  final String marketTemperature;
+  final String summary;
+  final List<WealthBriefingNewsItem> newsHighlights;
+  final List<WealthBriefingActionItem> actionItems;
+  final String? legacyExitNotes;
+  final List<String> riskWarnings;
+  final String rawMarkdown;
+  final String modelName;
+  final String source;
+  final DateTime? createdAt;
+  final String? creatorName;
+  final String? creatorEmoji;
+  final String? creatorAvatarUrl;
+
+  factory WealthBriefing.fromJson(Map<String, dynamic> j) => WealthBriefing(
+        id: j['id'] as String,
+        familyId: j['family_id'] as String? ?? '',
+        periodLabel: j['period_label'] as String? ?? '',
+        title: j['title'] as String? ?? '',
+        marketTemperature: j['market_temperature'] as String? ?? 'neutral',
+        summary: j['summary'] as String? ?? '',
+        newsHighlights: ((j['news_highlights'] as List?) ?? const [])
+            .map((e) =>
+                WealthBriefingNewsItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        actionItems: ((j['action_items'] as List?) ?? const [])
+            .map((e) =>
+                WealthBriefingActionItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        legacyExitNotes: j['legacy_exit_notes'] as String?,
+        riskWarnings: ((j['risk_warnings'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(),
+        rawMarkdown: j['raw_markdown'] as String? ?? '',
+        modelName: j['model_name'] as String? ?? 'Gemini 4 Neon',
+        source: j['source'] as String? ?? 'antigravity_agent',
+        createdAt: _parseDate(j['created_at']),
+        creatorName: j['creator_name'] as String?,
+        creatorEmoji: j['creator_emoji'] as String?,
+        creatorAvatarUrl: j['creator_avatar_url'] as String?,
+      );
+}
+
+class WealthDecision {
+  const WealthDecision({
+    required this.id,
+    required this.familyId,
+    this.briefingId,
+    this.holdingId,
+    required this.actionType,
+    required this.targetName,
+    required this.amount,
+    required this.rationale,
+    this.snapshotSignal,
+    this.executedAt,
+    this.creatorName,
+    this.creatorEmoji,
+    this.creatorAvatarUrl,
+  });
+
+  final String id;
+  final String familyId;
+  final String? briefingId;
+  final String? holdingId;
+  final String actionType;
+  final String targetName;
+  final double amount;
+  final String rationale;
+  final String? snapshotSignal;
+  final DateTime? executedAt;
+  final String? creatorName;
+  final String? creatorEmoji;
+  final String? creatorAvatarUrl;
+
+  factory WealthDecision.fromJson(Map<String, dynamic> j) => WealthDecision(
+        id: j['id'] as String,
+        familyId: j['family_id'] as String? ?? '',
+        briefingId: j['briefing_id'] as String?,
+        holdingId: j['holding_id'] as String?,
+        actionType: j['action_type'] as String? ?? 'dca',
+        targetName: j['target_name'] as String? ?? '',
+        amount: _parseNum(j['amount']),
+        rationale: j['rationale'] as String? ?? '',
+        snapshotSignal: j['snapshot_signal'] as String?,
+        executedAt: _parseDate(j['executed_at']),
+        creatorName: j['creator_name'] as String?,
+        creatorEmoji: j['creator_emoji'] as String?,
+        creatorAvatarUrl: j['creator_avatar_url'] as String?,
+      );
+}
+
+class WealthHoldingAlert {
+  const WealthHoldingAlert({
+    required this.kind,
+    required this.severity,
+    this.holdingId,
+    required this.holdingName,
+    required this.bucket,
+    this.pnlPct,
+    this.fundamentalStatus = 'healthy',
+    required this.title,
+    required this.detail,
+    required this.suggestedAction,
+  });
+
+  final String kind;
+  final String severity;
+  final String? holdingId;
+  final String holdingName;
+  final String bucket;
+  final double? pnlPct;
+  final String fundamentalStatus;
+  final String title;
+  final String detail;
+  final String suggestedAction;
+
+  factory WealthHoldingAlert.fromJson(Map<String, dynamic> j) =>
+      WealthHoldingAlert(
+        kind: j['kind'] as String? ?? 'drawdown_checkup',
+        severity: j['severity'] as String? ?? 'warning',
+        holdingId: j['holding_id'] as String?,
+        holdingName: j['holding_name'] as String? ?? '',
+        bucket: j['bucket'] as String? ?? '',
+        pnlPct: _parseNumOrNull(j['pnl_pct']),
+        fundamentalStatus: j['fundamental_status'] as String? ?? 'healthy',
+        title: j['title'] as String? ?? '',
+        detail: j['detail'] as String? ?? '',
+        suggestedAction: j['suggested_action'] as String? ?? '',
+      );
+}
+
+class WealthDashboard {
+  const WealthDashboard({
+    required this.coreTotalValue,
+    required this.coreTotalCost,
+    required this.coreTotalPnl,
+    this.corePnlPct,
+    required this.legacyExitValue,
+    required this.legacyExitPnl,
+    required this.satelliteValue,
+    required this.satellitePnl,
+    required this.grandTotalValue,
+    required this.grandTotalPnl,
+    required this.avgMonthlyExpense,
+    required this.safetyCushionTarget,
+    required this.availableLiquidDeposit,
+    required this.safetyCushionCovered,
+    required this.safetyCushionShortfall,
+    required this.monthlyIncome,
+    required this.monthlyDebt,
+    required this.monthlySurplus,
+    required this.accountingInstalled,
+    required this.retirementInstalled,
+    required this.buckets,
+    required this.warnings,
+    this.holdingAlerts = const [],
+    required this.paydayPlan,
+    required this.marketTemperature,
+    this.latestBriefing,
+    required this.watchlistCount,
+    required this.holdingCount,
+    required this.config,
+  });
+
+  final double coreTotalValue;
+  final double coreTotalCost;
+  final double coreTotalPnl;
+  final double? corePnlPct;
+  final double legacyExitValue;
+  final double legacyExitPnl;
+  final double satelliteValue;
+  final double satellitePnl;
+  final double grandTotalValue;
+  final double grandTotalPnl;
+  final double avgMonthlyExpense;
+  final double safetyCushionTarget;
+  final double availableLiquidDeposit;
+  final bool safetyCushionCovered;
+  final double safetyCushionShortfall;
+  final double monthlyIncome;
+  final double monthlyDebt;
+  final double monthlySurplus;
+  final bool accountingInstalled;
+  final bool retirementInstalled;
+  final List<WealthBucketBreakdown> buckets;
+  final List<WealthHoldingWarning> warnings;
+  final List<WealthHoldingAlert> holdingAlerts;
+  final WealthPaydayPlan paydayPlan;
+  final String marketTemperature;
+  final WealthBriefing? latestBriefing;
+  final int watchlistCount;
+  final int holdingCount;
+  final WealthConfig config;
+
+  factory WealthDashboard.fromJson(Map<String, dynamic> j) => WealthDashboard(
+        coreTotalValue: _parseNum(j['core_total_value']),
+        coreTotalCost: _parseNum(j['core_total_cost']),
+        coreTotalPnl: _parseNum(j['core_total_pnl']),
+        corePnlPct: _parseNumOrNull(j['core_pnl_pct']),
+        legacyExitValue: _parseNum(j['legacy_exit_value']),
+        legacyExitPnl: _parseNum(j['legacy_exit_pnl']),
+        satelliteValue: _parseNum(j['satellite_value']),
+        satellitePnl: _parseNum(j['satellite_pnl']),
+        grandTotalValue: _parseNum(j['grand_total_value']),
+        grandTotalPnl: _parseNum(j['grand_total_pnl']),
+        avgMonthlyExpense: _parseNum(j['avg_monthly_expense']),
+        safetyCushionTarget: _parseNum(j['safety_cushion_target']),
+        availableLiquidDeposit: _parseNum(j['available_liquid_deposit']),
+        safetyCushionCovered: j['safety_cushion_covered'] as bool? ?? false,
+        safetyCushionShortfall: _parseNum(j['safety_cushion_shortfall']),
+        monthlyIncome: _parseNum(j['monthly_income']),
+        monthlyDebt: _parseNum(j['monthly_debt']),
+        monthlySurplus: _parseNum(j['monthly_surplus']),
+        accountingInstalled: j['accounting_installed'] as bool? ?? false,
+        retirementInstalled: j['retirement_installed'] as bool? ?? false,
+        buckets: ((j['buckets'] as List?) ?? const [])
+            .map((e) =>
+                WealthBucketBreakdown.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        warnings: ((j['warnings'] as List?) ?? const [])
+            .map((e) =>
+                WealthHoldingWarning.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        holdingAlerts: ((j['holding_alerts'] as List?) ?? const [])
+            .map((e) => WealthHoldingAlert.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        paydayPlan: WealthPaydayPlan.fromJson(
+          (j['payday_plan'] as Map<String, dynamic>?) ?? const {},
+        ),
+        marketTemperature: j['market_temperature'] as String? ?? 'neutral',
+        latestBriefing: j['latest_briefing'] == null
+            ? null
+            : WealthBriefing.fromJson(
+                j['latest_briefing'] as Map<String, dynamic>,
+              ),
+        watchlistCount: (j['watchlist_count'] as num?)?.toInt() ?? 0,
+        holdingCount: (j['holding_count'] as num?)?.toInt() ?? 0,
+        config: WealthConfig.fromJson(
+          (j['config'] as Map<String, dynamic>?) ?? const {},
+        ),
+      );
+}

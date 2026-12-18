@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 # Error codes — keep this list in sync with docs/backend-contract.md §4.6.
 class ErrorCode:
     UNAUTHORIZED = "UNAUTHORIZED"
+    REGISTRATION_REQUIRED = "REGISTRATION_REQUIRED"
     FORBIDDEN = "FORBIDDEN"
     NOT_FOUND = "NOT_FOUND"
     VALIDATION_ERROR = "VALIDATION_ERROR"

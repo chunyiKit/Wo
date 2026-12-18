@@ -3,10 +3,8 @@
 We keep exactly one published release at a time. The APK blob lives in one of
 two places, decided at publish time by whether COS is configured:
 
-- **COS mode** (prod): APK uploads to a public-read COS bucket; clients fetch
-  it from `<bucket>.cos.<region>.myqcloud.com`, offloading download bandwidth
-  from the single CVM. The manifest records the resolved COS URL verbatim
-  so it stays stable even if config changes later.
+- **COS 模式**（生产）：APK 私有上传，manifest 仅记录对象地址；下载时
+  动态签名并跳转 COS，文件传输不经过 CVM。
 - **Local mode** (dev/tests): APK is written to disk under
   `STORAGE_ROOT/app-release/`, and served via `/api/v1/app/download`. Same
   behaviour as before COS was introduced.
@@ -32,10 +30,12 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.core.cos import get_cos_client, normalised_apk_key
+from app.core.errors import AppError, ErrorCode
 
 _RELEASE_DIRNAME = "app-release"
 _APK_FILENAME = "wo-release.apk"
 _MANIFEST_FILENAME = "manifest.json"
+_DOWNLOAD_URL_TTL_SECONDS = 3600
 
 # Uploaded to COS as octet-stream on purpose: Tencent Cloud's
 # DownloadForbidden filter on the default `*.myqcloud.com` domain triggers on
@@ -61,9 +61,9 @@ class ReleaseManifest:
     sha256: str
     published_at: str
     # "local" → blob is on disk, served by /app/download.
-    # "cos"   → blob is in COS, client downloads directly via `cos_url`.
+    # "cos" → 文件在 COS，下载时签名 cos_url。
     storage: str = _STORAGE_LOCAL
-    # Resolved COS public URL when storage == "cos"; empty otherwise.
+    # 持久化对象地址（不含签名），兼容旧版公开链接；本地模式为空。
     cos_url: str = ""
 
     def to_dict(self) -> dict:
@@ -137,6 +137,17 @@ def apk_path_for_download() -> Path | None:
     return path if path.exists() else None
 
 
+def presigned_download_url(manifest: ReleaseManifest) -> str:
+    """每次下载重新签名，配置缺失或不匹配时不回退到无签名链接。"""
+    cos = get_cos_client()
+    if cos is None:
+        raise AppError(ErrorCode.INTERNAL, "更新下载暂不可用", status_code=503)
+    try:
+        return cos.presigned_get_url(manifest.cos_url, ttl_seconds=_DOWNLOAD_URL_TTL_SECONDS)
+    except ValueError as exc:
+        raise AppError(ErrorCode.INTERNAL, "更新下载暂不可用", status_code=503) from exc
+
+
 async def publish(
     stream: AsyncIterator[bytes],
     *,
@@ -150,8 +161,7 @@ async def publish(
     Streams to a temp file while hashing and counting bytes, enforces the size
     cap mid-stream, then either:
 
-    - uploads the temp file to COS (if configured) and points the manifest at
-      the public URL, or
+    - 配置 COS 时私有上传，并在 manifest 中记录不含签名的对象地址，或
     - atomically swaps it in as the local APK blob.
 
     Raises ValueError if the upload exceeds `max_bytes` or is empty.
@@ -180,7 +190,7 @@ async def publish(
             # COS mode: upload temp file → record URL → discard temp.
             key = normalised_apk_key(version_code)
             cos.put_object(key, tmp, _APK_CONTENT_TYPE)
-            cos_url = cos.public_url(key)
+            cos_url = cos.object_url(key)
             tmp.unlink(missing_ok=True)
             # Clean up any stale local APK from a previous local-mode publish
             # so /download doesn't accidentally serve an outdated build.

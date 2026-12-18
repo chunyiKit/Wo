@@ -1,20 +1,11 @@
-"""Tencent Cloud COS client wrapper for blob distribution.
-
-Used by the APK release flow (and later, photo distribution) to offload
-download bandwidth from the single CVM to COS's public-read domain.
-
-The module is intentionally small: a Protocol-shaped client with `put_object`
-and `public_url`, a real implementation backed by `cos-python-sdk-v5`, and a
-factory that returns `None` when COS isn't configured (so callers can fall
-back to local disk in dev/tests without touching the SDK).
-"""
+"""APK 的 COS 客户端：私有上传、持久化对象地址、按请求签名下载。"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 
 from app.core.config import settings
 
@@ -23,7 +14,8 @@ class CosClient(Protocol):
     """Backend-neutral COS surface — only the bits we actually use."""
 
     def put_object(self, key: str, local_path: Path, content_type: str) -> None: ...
-    def public_url(self, key: str) -> str: ...
+    def object_url(self, key: str) -> str: ...
+    def presigned_get_url(self, object_url: str, *, ttl_seconds: int) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -91,14 +83,32 @@ class _CosSdkClient:
             LocalFilePath=str(local_path),
             ContentType=content_type,
             EnableMD5=False,
+            ACL="private",
         )
 
-    def public_url(self, key: str) -> str:
-        # The bucket is `公有读 / 私有写`, so a plain https URL to the public
-        # host downloads without auth. quote() handles any future keys that
-        # contain spaces or unicode.
+    def object_url(self, key: str) -> str:
+        # 这里只记录对象位置；不能直接作为私有对象的下载地址。
         safe_key = quote(key, safe="/")
         return f"https://{self._cfg.public_host}/{safe_key}"
+
+    def presigned_get_url(self, object_url: str, *, ttl_seconds: int) -> str:
+        """从持久化地址签名，兼容旧 manifest，且不受当前 APK 前缀影响。"""
+        parsed = urlsplit(object_url)
+        if (
+            parsed.scheme != "https"
+            or parsed.netloc != self._cfg.public_host
+            or not parsed.path.lstrip("/")
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError("release object URL does not match the configured COS bucket")
+        return self._client.get_presigned_url(
+            Method="GET",
+            Bucket=self._cfg.bucket,
+            # SDK 会编码 Key；先还原 manifest 地址，避免二次编码。
+            Key=unquote(parsed.path[1:]),
+            Expired=ttl_seconds,
+        )
 
 
 def get_cos_client() -> CosClient | None:

@@ -128,6 +128,7 @@ IconData woPluginIcon(String id) => switch (id) {
       'travel' => Icons.explore_outlined,
       'pet' => Icons.pets_outlined,
       'chat' => Icons.forum_outlined,
+      'wealth' => Icons.savings_outlined,
       _ => Icons.widgets_outlined,
     };
 

@@ -35,6 +35,8 @@ extension WoColorTokenX on WoColors {
         return expiry;
       case 'travel':
         return travel;
+      case 'wealth':
+        return wealth;
       case 'accent':
       default:
         return accent;
