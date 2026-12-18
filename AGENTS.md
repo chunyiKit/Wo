@@ -9,6 +9,11 @@
   - 英文专业术语（如 commit、migration、endpoint、token 等）可按需保留英文。
   - 面向用户的回复、说明、提交信息正文、文档（README/docs 等）使用简体中文。
 
+## Git 分支约定
+
+- 后续所有 Wo App / 后端开发默认**直接在 `main` 分支上进行**，不要自行新建 feature 分支（除非用户显式要求）。
+- 每次改动与提交前，先执行 `git fetch origin` 并与 `origin/main` 同步对齐，避免覆盖协作者（如小程序端或其他设备）的最新提交。
+
 ## CHANGELOG 维护（自动补充）
 
 - 每实现一个新功能，**主动**在 `CHANGELOG.md` 顶部版本条目下补一行简短说明
