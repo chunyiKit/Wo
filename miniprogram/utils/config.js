@@ -12,7 +12,7 @@
 const ENV = 'production';
 
 const HOSTS = {
-  production: 'https://wo.chunyi-work.online',
+  production: 'https://api.example.com',
   development: 'http://localhost:8000',
 };
 

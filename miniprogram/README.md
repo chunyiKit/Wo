@@ -206,7 +206,7 @@ uploadFile 白名单、弱网中断。**回退是无感的，代价只是慢**�
    ⚠️ 这是**正式小程序**的 AppID，不是测试号。测试号只能编译和真机预览，没有
    「版本管理」，不能上传、提审、发布、备案 —— 详见下面「测试号 ≠ 正式号」。
 
-2. 后端地址在 `utils/config.js`。生产指向 `https://wo.chunyi-work.online`。
+2. 后端地址在 `utils/config.js`。生产指向 `https://api.example.com`。
 
 3. 三类域名白名单已配好，`setting.urlCheck` 保持 **`true`** 即可。只有一种情况
    需要临时关掉：把 `utils/config.js` 切到 `development` 连本地后端（http +
@@ -311,11 +311,11 @@ node --test miniprogram/tests/*.test.js
 ### 线上自检（不打开小程序也能确认后端活着）
 
 ```bash
-curl https://wo.chunyi-work.online/api/v1/health
+curl https://api.example.com/api/v1/health
 # → {"success":true,"data":{"status":"ok"},...}
 
 # 用一个注定无效的 code 探测微信链路：返回微信官方 errcode 说明 AppSecret 配置正确
-curl -X POST https://wo.chunyi-work.online/api/v1/auth/wechat/login \
+curl -X POST https://api.example.com/api/v1/auth/wechat/login \
   -H 'Content-Type: application/json' -d '{"code":"probe"}'
 # → error.code = WECHAT_CODE_INVALID, details.errcode = 40029（微信官方错误码）
 ```
@@ -361,7 +361,7 @@ UPDATE users SET wechat_openid = NULL, wechat_unionid = NULL WHERE wechat_openid
 
 - [x] `project.config.json` 的 `appid` 换成**正式号** `wx9e272cd4e3413966`
 - [x] `project.config.json` 的 `setting.urlCheck` 改回 **`true`**
-- [x] 域名 `wo.chunyi-work.online` 配好 **受信任 CA 的 HTTPS 证书**
+- [x] 域名 `api.example.com` 配好 **受信任 CA 的 HTTPS 证书**
       （已用 Let's Encrypt 签发，配置见 `backend/deploy/nginx/`）
 
 换号后**必须在新号上重做**的三项（测试号后台配的不通用，见「测试号 ≠ 正式号」）：

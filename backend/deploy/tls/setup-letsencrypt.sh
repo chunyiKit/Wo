@@ -6,7 +6,7 @@
 # 所以这里单独给域名签一张公共证书 —— 两套并存，互不影响。
 #
 # 前置条件（缺一项都会失败）：
-#   1. 域名已备案，且 A 记录指向 Wo 后端服务器（当前 122.51.81.235）
+#   1. 域名已备案，且 A 记录指向当前 Wo 后端服务器
 #   2. 服务器 80 端口对外可达（HTTP-01 验证需要；被封就改 DNS-01，见下）
 #   3. nginx 已在跑，且 wo-backend.conf 的 :80 块带了 /.well-known/acme-challenge/
 #      这个 location（已加，否则验证请求会被 301 到 https 而失败）
@@ -19,7 +19,7 @@
 
 set -euo pipefail
 
-DOMAIN="${WO_DOMAIN:-wo.chunyi-work.online}"
+DOMAIN="${WO_DOMAIN:?请通过 WO_DOMAIN 指定目标域名（例如 WO_DOMAIN=api.example.com）}"
 # 与服务器上已有 webroot 保持一致（trek 站点也用它），续期脚本共用一份。
 WEBROOT="${WO_WEBROOT:-/var/www/letsencrypt}"
 EMAIL="${WO_LETSENCRYPT_EMAIL:-}"

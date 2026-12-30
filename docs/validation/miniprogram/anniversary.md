@@ -76,7 +76,7 @@ WECHAT_SUBSCRIBE_POLL_SECONDS=60
 - 数据库迁移至 `a6b7c8d9e0f1`，`wo-backend` 重启后为 active。
 - 业务域名 HTTPS 下 `/api/v1/health` 与 `/api/v1/health/db` 均正常，数据库已连接。
 - 稳定版 token 获取成功；开启订阅发送、采用 `developer` 跳转环境及 60 秒轮询。
-- 已上传 183 KB 预览包并保存二维码。用户补充正式 AppID 合法域名后，在开发者工具「详情 → 项目配置 → 域名信息」刷新，确认 request / uploadFile / downloadFile 均包含 `https://wo.chunyi-work.online`，重新编译后可登录家庭首页。
+- 已上传 183 KB 预览包并保存二维码。用户补充正式 AppID 合法域名后，在开发者工具「详情 → 项目配置 → 域名信息」刷新，确认 request / uploadFile / downloadFile 均包含业务域名 HTTPS 地址，重新编译后可登录家庭首页。
 - 用户确认真实微信可以收到测试提醒；后台仅有 1 条 `sent`，尝试次数为 1、错误码为空。核验时未打印 openid、token 或其他凭据。
 
 1. 使用正式 AppID 的开发版或体验版，以本人测试账号登录并绑定微信。

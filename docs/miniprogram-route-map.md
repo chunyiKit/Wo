@@ -5,7 +5,7 @@
 >
 > **进度：P0 账号互通底座 + P1 壳与插件路由（含首页记忆卡封面）+ P2 回忆·读 +
 > P3 回忆·写 + P4 的 D2/D3（COS 直传）+ 账号注销（提审合规）已实现**，均已部署
-> 到生产（域名 `wo.chunyi-work.online` + Let's Encrypt）。
+> 到生产（域名 `api.example.com` + Let's Encrypt）。
 > 至此「回忆插件打通全链路」的定义（能看能写）已达成，上传也不再经 CVM 中转；
 > P4 其余项（分享卡片、订阅消息、第二个插件分包）仍是设计。
 > 已落地内容见 §4.1–§4.5；小程序侧的搭建与发布前检查见 `miniprogram/README.md`。
@@ -58,7 +58,7 @@ DELETE /families/{fid}/plugins/memory/memories/{mid}/comments/{cid}   删留言
 |---|---|
 | 小程序 AppID | `wx9e272cd4e3413966` |
 | AppSecret | 放 `backend/.env` / 线上 `/etc/wo/app.env`（已 gitignore） |
-| 域名 | `wo.chunyi-work.online`（已备案，指向后端服务器，**尚未配 HTTPS**） |
+| 域名 | `api.example.com`（已备案，指向后端服务器，**尚未配 HTTPS**） |
 | 主体 | **个人** → 无 `getPhoneNumber` 权限，一键取手机号不可用 |
 | 首登策略 | **A** 手机号 + 密码登录后绑定 |
 | 微信开放平台 | 已绑定 → `jscode2session` 能返回 `unionid` |
@@ -260,7 +260,7 @@ services/memory.js   回忆插件接口
 | `pages/bind` | 手机号 + 密码，提交前重新 `wx.login()` 取新 code |
 | `pages/me` | 头像 / 昵称 / 当前家庭 / 微信绑定状态 / 解绑 / 退出 |
 
-**待办（非代码）**：✅ 已完成。`wo.chunyi-work.online` 已签发 Let's Encrypt 证书，
+**待办（非代码）**：✅ 已完成。`api.example.com` 已签发 Let's Encrypt 证书，
 与现有「裸 IP + 自签证书」并存（按 host 分流），**App 不受影响**；域名也已加进
 小程序三类合法域名白名单。
 
