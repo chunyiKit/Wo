@@ -142,6 +142,10 @@ AnonymizeUserHook = Callable[[AsyncSession, UUID], Awaitable[None]]
 class PluginRegistration:
     manifest: PluginManifest
     router: APIRouter | None = None
+    # Optional unauthenticated / root-mounted router (e.g. `/s/recipe/{token}`
+    # for public H5 share links). Mounted directly on the FastAPI app without
+    # the `/api/v1` prefix.
+    public_router: APIRouter | None = None
     preview: PreviewProvider | None = None
     anonymize_user: AnonymizeUserHook | None = None
     # Reserved for future hooks (uninstall cleanup, config validators, etc.).
@@ -160,11 +164,16 @@ class PluginRegistry:
         router: APIRouter | None = None,
         preview: PreviewProvider | None = None,
         anonymize_user: AnonymizeUserHook | None = None,
+        public_router: APIRouter | None = None,
     ) -> None:
         if manifest.id in self._regs:
             raise RuntimeError(f"Plugin {manifest.id!r} already registered")
         self._regs[manifest.id] = PluginRegistration(
-            manifest=manifest, router=router, preview=preview, anonymize_user=anonymize_user
+            manifest=manifest,
+            router=router,
+            public_router=public_router,
+            preview=preview,
+            anonymize_user=anonymize_user,
         )
 
     def anonymize_user_hooks(self) -> list[AnonymizeUserHook]:

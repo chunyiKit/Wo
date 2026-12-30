@@ -721,6 +721,27 @@ class WoApi {
     return data.map((e) => e as String).toList();
   }
 
+  // ── 菜谱公开菜单分享（家庭级，永久有效，随时可关闭）─────────
+  Future<RecipeShare> recipeShare(String familyId) async {
+    final data =
+        await _client.get('/families/$familyId/plugins/recipe/share');
+    return RecipeShare.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// 开启分享（幂等：若已开启则直接复用当前二维码与链接）。
+  Future<RecipeShare> enableRecipeShare(String familyId) async {
+    final data =
+        await _client.post('/families/$familyId/plugins/recipe/share');
+    return RecipeShare.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// 关闭分享，已生成的二维码与链接立即失效。
+  Future<RecipeShare> disableRecipeShare(String familyId) async {
+    final data =
+        await _client.delete('/families/$familyId/plugins/recipe/share');
+    return RecipeShare.fromJson(data as Map<String, dynamic>);
+  }
+
   // ── 家务插件 ────────────────────────────────────────────────
   /// 拉取家务列表。[done] 为空取全部，false 取未完成，true 取已完成。
   Future<List<Chore>> chores(String familyId, {bool? done}) async {

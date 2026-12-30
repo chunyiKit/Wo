@@ -1,19 +1,33 @@
-"""Recipe business logic — author display injection + home preview hook."""
+"""Recipe business logic — author display injection, sharing + home preview hook."""
 
+from datetime import UTC, datetime
+import re
+import secrets
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
+from starlette.responses import RedirectResponse, Response
 
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.core.storage import PresignableStorage, storage
 from app.models.plugin import InstalledPlugin
 from app.plugins.recipe.models import (
     DEFAULT_TAGS,
     Recipe,
+    RecipeFamilyShare,
     RecipeRead,
+    RecipeShareRead,
     RecipeTag,
 )
 from app.plugins.registry import PluginPreview
 from app.services.membership import MemberInfo, author_avatar_url, historical_member_info
+
+# 12 random bytes → 16 URL-safe chars (96 bits of entropy, unguessable yet compact for QR codes).
+_SHARE_TOKEN_BYTES = 12
+_SHARE_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
 
 
 def build_cover_storage_key(family_id: UUID, recipe_id: UUID, ext: str) -> str:
@@ -172,4 +186,127 @@ async def preview_hook(
         secondary=f"共 {len(rows)} 道菜",
         color_token="accent",
         emoji=latest.emoji,
+    )
+
+
+# ---- Family menu H5 sharing ----------------------------------------------
+
+
+def build_share_url(token: str) -> str:
+    """Build the full public H5 menu URL from `SHARE_BASE_URL` (or `WEB_BASE_URL`)."""
+    base = (settings.share_base_url or settings.web_base_url).rstrip("/")
+    return f"{base}/s/recipe/{token}"
+
+
+def build_share_read(share: RecipeFamilyShare | None) -> RecipeShareRead:
+    if share is None or share.revoked_at is not None:
+        return RecipeShareRead(enabled=False)
+    return RecipeShareRead(
+        enabled=True,
+        token=share.token,
+        share_url=build_share_url(share.token),
+        created_at=share.created_at,
+    )
+
+
+async def get_active_share(
+    session: AsyncSession, family_id: UUID
+) -> RecipeFamilyShare | None:
+    stmt = (
+        select(RecipeFamilyShare)
+        .where(
+            RecipeFamilyShare.family_id == family_id,
+            RecipeFamilyShare.revoked_at.is_(None),
+        )
+        .order_by(RecipeFamilyShare.created_at.desc())
+    )
+    return (await session.execute(stmt)).scalars().first()
+
+
+async def get_active_share_by_token(
+    session: AsyncSession, token: str
+) -> RecipeFamilyShare | None:
+    if not _SHARE_TOKEN_RE.match(token):
+        return None
+    stmt = select(RecipeFamilyShare).where(
+        RecipeFamilyShare.token == token,
+        RecipeFamilyShare.revoked_at.is_(None),
+    )
+    return (await session.execute(stmt)).scalars().first()
+
+
+async def enable_share(
+    session: AsyncSession, family_id: UUID, user_id: UUID
+) -> RecipeFamilyShare:
+    """Idempotently enable family menu sharing (reuses active token if already on)."""
+    existing = await get_active_share(session, family_id)
+    if existing is not None:
+        return existing
+
+    for _ in range(5):
+        row = RecipeFamilyShare(
+            family_id=family_id,
+            token=secrets.token_urlsafe(_SHARE_TOKEN_BYTES),
+            created_by=user_id,
+        )
+        session.add(row)
+        try:
+            await session.commit()
+            await session.refresh(row)
+            return row
+        except IntegrityError:
+            await session.rollback()
+            # Either a concurrent enable won the partial unique index, or the
+            # token collided; re-check active share before retrying.
+            winner = await get_active_share(session, family_id)
+            if winner is not None:
+                return winner
+
+    raise AppError(ErrorCode.INTERNAL, "无法生成分享链接，请重试", status_code=500)
+
+
+async def disable_share(session: AsyncSession, family_id: UUID) -> None:
+    """Revoke the active share link so previously issued QR codes stop working immediately."""
+    stmt = select(RecipeFamilyShare).where(
+        RecipeFamilyShare.family_id == family_id,
+        RecipeFamilyShare.revoked_at.is_(None),
+    )
+    rows = (await session.execute(stmt)).scalars().all()
+    if not rows:
+        return
+    now = datetime.now(UTC)
+    for row in rows:
+        row.revoked_at = now
+        session.add(row)
+    await session.commit()
+
+
+async def serve_recipe_cover(
+    row: Recipe,
+    *,
+    presign_ttl_seconds: int = 3600,
+    extra_headers: dict[str, str] | None = None,
+) -> Response:
+    """Serve a recipe's cover image, offloading to COS presigned URLs when configured."""
+    if row.cover_storage_key is None:
+        raise AppError(ErrorCode.NOT_FOUND, "该菜谱没有封面照片", status_code=404)
+    if isinstance(storage, PresignableStorage):
+        url = await storage.presigned_get_url(
+            row.cover_storage_key, ttl_seconds=presign_ttl_seconds
+        )
+        headers = {"Cache-Control": "no-store"}
+        if extra_headers:
+            headers.update(extra_headers)
+        return RedirectResponse(url, status_code=302, headers=headers)
+    try:
+        data = await storage.get(row.cover_storage_key)
+    except FileNotFoundError as exc:
+        raise AppError(ErrorCode.INTERNAL, "封面文件丢失", status_code=500) from exc
+    headers = {"Cache-Control": "public, max-age=31536000, immutable"}
+    if extra_headers:
+        headers.update(extra_headers)
+    return Response(
+        content=data,
+        media_type=row.cover_content_type or "application/octet-stream",
+        headers=headers,
     )

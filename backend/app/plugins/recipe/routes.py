@@ -24,6 +24,7 @@ from app.plugins.recipe.models import (
     Recipe,
     RecipeCreate,
     RecipeRead,
+    RecipeShareRead,
     RecipeTagCreate,
     RecipeUpdate,
 )
@@ -31,8 +32,13 @@ from app.plugins.recipe.service import (
     add_tag,
     build_cover_storage_key,
     build_read,
+    build_share_read,
     delete_tag,
+    disable_share,
+    enable_share,
+    get_active_share,
     list_tags,
+    serve_recipe_cover,
 )
 from app.services.membership import member_info_map as member_map
 
@@ -289,12 +295,43 @@ async def get_cover_raw(
         raise AppError(ErrorCode.NOT_FOUND, "菜谱不存在", status_code=404)
     if row.cover_storage_key is None:
         raise AppError(ErrorCode.NOT_FOUND, "该菜谱没有封面照片", status_code=404)
-    try:
-        data = await storage.get(row.cover_storage_key)
-    except FileNotFoundError as exc:
-        raise AppError(ErrorCode.INTERNAL, "封面文件丢失", status_code=500) from exc
-    return Response(
-        content=data,
-        media_type=row.cover_content_type or "application/octet-stream",
-        headers={"Cache-Control": "public, max-age=31536000, immutable"},
-    )
+    return await serve_recipe_cover(row)
+
+
+# ---- Public menu sharing (family-wide, permanent until revoked) ----------
+
+
+@router.get("/share", response_model=ApiResponse[RecipeShareRead])
+async def get_recipe_share(
+    family_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+) -> ApiResponse[RecipeShareRead]:
+    """Read the family's current public menu share link, if enabled."""
+    await require_membership(session, current_user.id, family_id)
+    share = await get_active_share(session, family_id)
+    return ok(build_share_read(share))
+
+
+@router.post("/share", response_model=ApiResponse[RecipeShareRead])
+async def enable_recipe_share(
+    family_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+) -> ApiResponse[RecipeShareRead]:
+    """Enable family menu sharing (idempotent: reuses active token if already on)."""
+    await require_membership(session, current_user.id, family_id)
+    share = await enable_share(session, family_id, current_user.id)
+    return ok(build_share_read(share))
+
+
+@router.delete("/share", response_model=ApiResponse[RecipeShareRead])
+async def disable_recipe_share(
+    family_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+) -> ApiResponse[RecipeShareRead]:
+    """Disable sharing; previously issued QR codes and links stop working immediately."""
+    await require_membership(session, current_user.id, family_id)
+    await disable_share(session, family_id)
+    return ok(build_share_read(None))

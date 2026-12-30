@@ -758,6 +758,28 @@ class Recipe {
       );
 }
 
+/// 家庭全部菜谱的公开 H5 分享状态（永久有效，直到在 App 端关闭）。
+class RecipeShare {
+  const RecipeShare({
+    required this.enabled,
+    this.token,
+    this.shareUrl,
+    this.createdAt,
+  });
+
+  final bool enabled;
+  final String? token;
+  final String? shareUrl;
+  final DateTime? createdAt;
+
+  factory RecipeShare.fromJson(Map<String, dynamic> j) => RecipeShare(
+        enabled: j['enabled'] as bool? ?? false,
+        token: j['token'] as String?,
+        shareUrl: j['share_url'] as String?,
+        createdAt: _parseDate(j['created_at']),
+      );
+}
+
 /// 家务插件的一条待办（对应后端 chore_chores 表 / ChoreRead）。
 class Chore {
   const Chore({

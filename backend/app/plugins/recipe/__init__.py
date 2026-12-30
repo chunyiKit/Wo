@@ -7,8 +7,14 @@ metadata before anything else inspects it (notably Alembic autogenerate).
 
 from app.plugins.recipe import models as _models  # noqa: F401  registers table
 from app.plugins.recipe.manifest import MANIFEST
+from app.plugins.recipe.public import public_router
 from app.plugins.recipe.routes import router
 from app.plugins.recipe.service import preview_hook
 from app.plugins.registry import registry
 
-registry.register(manifest=MANIFEST, router=router, preview=preview_hook)
+registry.register(
+    manifest=MANIFEST,
+    router=router,
+    public_router=public_router,
+    preview=preview_hook,
+)

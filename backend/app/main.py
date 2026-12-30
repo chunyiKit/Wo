@@ -29,6 +29,7 @@ from app.plugins.expiry.reminders import run_expiry_reminder_loop
 from app.plugins.pet.reminders import run_pet_reminder_loop
 from app.plugins.plant.reminders import run_plant_reminder_loop
 from app.plugins.plant.uploads import run_upload_cleanup
+from app.plugins.registry import registry
 from app.plugins.retirement.reminders import run_retirement_loop
 from app.plugins.stock.reminders import run_stock_weekly_loop
 from app.plugins.subscription.reminders import run_subscription_reminder_loop
@@ -97,6 +98,9 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestIdMiddleware)
     register_exception_handlers(app)
     app.include_router(api_router)
+    for _reg in registry.list_registrations():
+        if _reg.public_router is not None:
+            app.include_router(_reg.public_router)
     return app
 
 

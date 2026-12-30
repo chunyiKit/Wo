@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#F8F1E7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#160F0D" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="__PAGE_TITLE__">
+  <meta property="og:description" content="__PAGE_DESC__">
+  <meta property="og:type" content="website">
+  <title>__PAGE_TITLE__</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #F8F1E7;
+      --bg-bar: rgba(248, 241, 231, 0.88);
+      --bg-elev: #FFFFFF;
+      --bg-tint: #EFE4D6;
+      --fg: #302219;
+      --fg-mid: #736052;
+      --fg-dim: #7D6655;
+      --hairline: rgba(48, 34, 25, 0.12);
+      --accent: #A85D2D;
+      --accent-deep: #915025;
+      --accent-soft: #F2DFC9;
+      --on-accent: #FFFFFF;
+      --shadow: 0 1px 2px rgba(42, 30, 20, 0.05), 0 6px 20px rgba(42, 30, 20, 0.07);
+      --radius-card: 20px;
+      --radius-chip: 999px;
+      --radius-sheet: 26px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #160F0D;
+        --bg-bar: rgba(22, 15, 13, 0.88);
+        --bg-elev: #271C17;
+        --bg-tint: #201612;
+        --fg: #FFF0DB;
+        --fg-mid: #CEB69E;
+        --fg-dim: #A9907A;
+        --hairline: rgba(217, 161, 106, 0.20);
+        --accent: #F2B779;
+        --accent-deep: #F2B779;
+        --accent-soft: #483020;
+        --on-accent: #27170C;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100%;
+    }
+
+    .page {
+      max-width: 680px;
+      margin: 0 auto;
+      padding-bottom: calc(40px + env(safe-area-inset-bottom));
+    }
+
+    .hero {
+      padding: calc(20px + env(safe-area-inset-top)) 16px 10px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hero-count {
+      flex-shrink: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent-deep);
+      background: var(--accent-soft);
+      padding: 4px 12px;
+      border-radius: var(--radius-chip);
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg-bar);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 8px 0 10px;
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.2s ease;
+    }
+
+    .toolbar.stuck {
+      border-bottom-color: var(--hairline);
+    }
+
+    .search-wrap {
+      padding: 0 16px 10px;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: var(--bg-elev);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 0 12px;
+      height: 42px;
+      box-shadow: 0 1px 3px rgba(42, 30, 20, 0.04);
+    }
+
+    .search-box:focus-within {
+      border-color: var(--accent);
+    }
+
+    .search-icon {
+      width: 17px;
+      height: 17px;
+      color: var(--fg-dim);
+      flex-shrink: 0;
+      margin-right: 8px;
+    }
+
+    .search-input {
+      width: 100%;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--fg);
+      font-size: 15px;
+      line-height: 1.4;
+      padding: 0;
+    }
+
+    .search-input::placeholder {
+      color: var(--fg-dim);
+    }
+
+    .search-clear {
+      display: none;
+      border: 0;
+      background: var(--bg-tint);
+      color: var(--fg-mid);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      font-size: 14px;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-left: 6px;
+      padding: 0;
+    }
+
+    .search-clear.visible {
+      display: inline-flex;
+    }
+
+    .cats {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 16px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .cats::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-chip {
+      flex: 0 0 auto;
+      border: 1px solid var(--hairline);
+      background: var(--bg-elev);
+      color: var(--fg-mid);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: var(--radius-chip);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .cat-chip[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      padding: 12px 16px 0;
+    }
+
+    @media (min-width: 560px) {
+      .grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .card {
+      appearance: none;
+      border: 0;
+      padding: 0;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+      background: var(--bg-elev);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.14s ease;
+    }
+
+    .card:active {
+      transform: scale(0.98);
+    }
+
+    .card[hidden] {
+      display: none;
+    }
+
+    .cover {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1.25 / 1;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cover-emoji {
+      font-size: 52px;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .cover img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .cover-cat {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      z-index: 2;
+      background: rgba(0, 0, 0, 0.42);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: var(--radius-chip);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      max-width: calc(100% - 16px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-body {
+      padding: 11px 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .card-name {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--fg-mid);
+    }
+
+    .meta-time {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--hairline);
+    }
+
+    .dot.on {
+      background: var(--accent);
+    }
+
+    .empty {
+      text-align: center;
+      padding: 64px 24px;
+      color: var(--fg-mid);
+    }
+
+    .empty-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      line-height: 1;
+    }
+
+    .empty-title {
+      margin: 0 0 6px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--fg);
+    }
+
+    .empty-sub {
+      margin: 0;
+      font-size: 14px;
+      color: var(--fg-dim);
+    }
+
+    .footer {
+      margin-top: 32px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--fg-dim);
+    }
+
+    /* Native modal sheet for read-only dish preview */
+    dialog.sheet {
+      margin: auto auto 0;
+      padding: 0;
+      border: 0;
+      width: 100%;
+      max-width: 560px;
+      max-height: 86dvh;
+      background: var(--bg);
+      color: var(--fg);
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    @media (min-width: 560px) {
+      dialog.sheet {
+        margin: auto;
+        border-radius: var(--radius-sheet);
+      }
+    }
+
+    dialog.sheet::backdrop {
+      background: rgba(18, 12, 9, 0.56);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+    }
+
+    dialog.sheet[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--bg);
+      flex-shrink: 0;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.3;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sheet-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 0;
+      background: var(--bg-tint);
+      color: var(--fg-mid);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .sheet-scroll {
+      overflow-y: auto;
+      padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sheet-cover {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sheet-cover .cover-emoji {
+      font-size: 76px;
+    }
+
+    .sheet-cover img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .sheet-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      font-size: 14px;
+      color: var(--fg-mid);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 11px;
+      border-radius: var(--radius-chip);
+      background: var(--accent-soft);
+      color: var(--accent-deep);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .sheet-diff {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .note-box {
+      background: var(--bg-tint);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--fg-mid);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--fg);
+      margin-top: 2px;
+    }
+
+    .sec-sub {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--fg-mid);
+    }
+
+    .ing-list {
+      background: var(--bg-elev);
+      border-radius: 16px;
+      padding: 4px 14px;
+      box-shadow: var(--shadow);
+      list-style: none;
+      margin: 0;
+    }
+
+    .ing-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 15px;
+    }
+
+    .ing-row:last-child {
+      border-bottom: 0;
+    }
+
+    .ing-amount {
+      color: var(--fg-mid);
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <h1 class="hero-title"><span aria-hidden="true">🍳</span><span>家庭菜单</span></h1>
+      <span class="hero-count" id="dish-count">__COUNT_LABEL__</span>
+    </header>
+
+    <div class="toolbar" id="toolbar" __TOOLBAR_HIDDEN__>
+      <div class="search-wrap">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="search-input" class="search-input" type="search" placeholder="搜索菜名或食材…" autocomplete="off" aria-label="搜索菜名或食材">
+          <button id="search-clear" class="search-clear" type="button" aria-label="清空搜索">×</button>
+        </div>
+      </div>
+      <div class="cats" id="cat-bar" role="toolbar" aria-label="菜谱分类" __CATS_HIDDEN__>
+        __CATEGORY_CHIPS__
+      </div>
+    </div>
+
+    <section class="grid" id="recipe-grid" aria-label="菜谱列表">
+      __RECIPE_CARDS__
+    </section>
+
+    <div class="empty" id="empty-state" __EMPTY_HIDDEN__>
+      <div class="empty-icon" aria-hidden="true">🍽️</div>
+      <p class="empty-title" id="empty-title">__EMPTY_TITLE__</p>
+      <p class="empty-sub" id="empty-sub">__EMPTY_SUB__</p>
+    </div>
+
+    <footer class="footer">家庭菜单 · 仅浏览</footer>
+  </main>
+
+  <dialog class="sheet" id="detail-sheet" aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="sheet-title"></h2>
+      <button class="sheet-close" id="sheet-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="sheet-scroll" id="sheet-body"></div>
+  </dialog>
+
+  <script id="menu-data" type="application/json">__MENU_DATA_JSON__</script>
+  <script>
+    (function () {
+      const dataEl = document.getElementById("menu-data");
+      const recipes = dataEl ? JSON.parse(dataEl.textContent || "[]") : [];
+      const grid = document.getElementById("recipe-grid");
+      const cards = grid ? Array.from(grid.querySelectorAll(".card")) : [];
+      const catBar = document.getElementById("cat-bar");
+      const searchInput = document.getElementById("search-input");
+      const searchClear = document.getElementById("search-clear");
+      const countEl = document.getElementById("dish-count");
+      const emptyEl = document.getElementById("empty-state");
+      const emptyTitle = document.getElementById("empty-title");
+      const emptySub = document.getElementById("empty-sub");
+      const toolbar = document.getElementById("toolbar");
+      const sheet = document.getElementById("detail-sheet");
+      const sheetTitle = document.getElementById("sheet-title");
+      const sheetBody = document.getElementById("sheet-body");
+      const sheetClose = document.getElementById("sheet-close");
+
+      let activeCat = "";
+      let query = "";
+
+      function diffText(level) {
+        if (level === 1) return "简单";
+        if (level === 2) return "中等";
+        return "有点难";
+      }
+
+      // Gracefully fall back to emoji placeholder if any cover image fails to load.
+      document.querySelectorAll(".cover img").forEach(function (img) {
+        img.addEventListener("error", function () {
+          img.remove();
+        });
+      });
+
+      function applyFilter() {
+        const q = query.trim().toLowerCase();
+        let shown = 0;
+        cards.forEach(function (card) {
+          const idx = Number(card.dataset.idx);
+          const item = recipes[idx];
+          if (!item) return;
+          const catOk = !activeCat || item.category === activeCat;
+          let qOk = true;
+          if (q) {
+            const hay = (
+              item.name + " " + item.category + " " +
+              (item.ingredients || []).map(function (i) { return i.name; }).join(" ")
+            ).toLowerCase();
+            qOk = hay.indexOf(q) !== -1;
+          }
+          const visible = catOk && qOk;
+          card.hidden = !visible;
+          if (visible) shown += 1;
+        });
+
+        if (countEl) {
+          countEl.textContent = (activeCat || q)
+            ? ("显示 " + shown + " / " + recipes.length + " 道")
+            : ("共 " + recipes.length + " 道菜");
+        }
+        if (emptyEl && recipes.length > 0) {
+          emptyEl.hidden = shown > 0;
+          if (shown === 0) {
+            emptyTitle.textContent = "没有找到匹配的菜谱";
+            emptySub.textContent = "试试切换分类或换个关键词";
+          }
+        }
+      }
+
+      if (catBar) {
+        catBar.addEventListener("click", function (ev) {
+          const btn = ev.target.closest(".cat-chip");
+          if (!btn) return;
+          activeCat = btn.dataset.cat || "";
+          catBar.querySelectorAll(".cat-chip").forEach(function (el) {
+            el.setAttribute("aria-pressed", el === btn ? "true" : "false");
+          });
+          applyFilter();
+        });
+      }
+
+      if (searchInput) {
+        searchInput.addEventListener("input", function () {
+          query = searchInput.value;
+          if (searchClear) searchClear.classList.toggle("visible", query.length > 0);
+          applyFilter();
+        });
+      }
+
+      if (searchClear && searchInput) {
+        searchClear.addEventListener("click", function () {
+          searchInput.value = "";
+          query = "";
+          searchClear.classList.remove("visible");
+          applyFilter();
+          searchInput.focus();
+        });
+      }
+
+      function makeDots(level) {
+        const wrap = document.createElement("span");
+        wrap.className = "dots";
+        wrap.setAttribute("aria-hidden", "true");
+        for (let i = 1; i <= 3; i += 1) {
+          const dot = document.createElement("span");
+          dot.className = i <= level ? "dot on" : "dot";
+          wrap.appendChild(dot);
+        }
+        return wrap;
+      }
+
+      function openDetail(item) {
+        if (!sheet || !sheetTitle || !sheetBody) return;
+        sheetTitle.textContent = item.name;
+        sheetBody.textContent = "";
+
+        const cover = document.createElement("div");
+        cover.className = "sheet-cover";
+        cover.style.backgroundColor = item.tint || "#FCE4D4";
+
+        const emoji = document.createElement("span");
+        emoji.className = "cover-emoji";
+        emoji.setAttribute("aria-hidden", "true");
+        emoji.textContent = item.emoji || "🍳";
+        cover.appendChild(emoji);
+
+        if (item.cover_url) {
+          const img = document.createElement("img");
+          img.src = item.cover_url;
+          img.alt = item.name;
+          img.decoding = "async";
+          img.addEventListener("error", function () { img.remove(); });
+          cover.appendChild(img);
+        }
+        sheetBody.appendChild(cover);
+
+        const meta = document.createElement("div");
+        meta.className = "sheet-meta";
+        if (item.category) {
+          const pill = document.createElement("span");
+          pill.className = "pill";
+          pill.textContent = item.category;
+          meta.appendChild(pill);
+        }
+        const time = document.createElement("span");
+        time.textContent = item.minutes > 0 ? ("⏱ " + item.minutes + " 分钟") : "⏱ 未填时长";
+        meta.appendChild(time);
+
+        if (item.servings) {
+          const serv = document.createElement("span");
+          serv.textContent = "· " + item.servings + " 人份";
+          meta.appendChild(serv);
+        }
+
+        const diff = document.createElement("span");
+        diff.className = "sheet-diff";
+        const diffLabel = document.createElement("span");
+        diffLabel.textContent = diffText(item.difficulty || 1);
+        diff.appendChild(diffLabel);
+        diff.appendChild(makeDots(item.difficulty || 1));
+        meta.appendChild(diff);
+        sheetBody.appendChild(meta);
+
+        if (item.note) {
+          const noteBox = document.createElement("div");
+          noteBox.className = "note-box";
+          const bulb = document.createElement("span");
+          bulb.setAttribute("aria-hidden", "true");
+          bulb.textContent = "💡";
+          const noteText = document.createElement("div");
+          noteText.textContent = item.note;
+          noteBox.appendChild(bulb);
+          noteBox.appendChild(noteText);
+          sheetBody.appendChild(noteBox);
+        }
+
+        if (item.ingredients && item.ingredients.length > 0) {
+          const secHead = document.createElement("div");
+          secHead.className = "sec-head";
+          const secTitle = document.createElement("span");
+          secTitle.textContent = "主要食材";
+          secHead.appendChild(secTitle);
+          if (item.servings) {
+            const secSub = document.createElement("span");
+            secSub.className = "sec-sub";
+            secSub.textContent = item.servings + " 人份";
+            secHead.appendChild(secSub);
+          }
+          sheetBody.appendChild(secHead);
+
+          const list = document.createElement("ul");
+          list.className = "ing-list";
+          item.ingredients.forEach(function (ing) {
+            const li = document.createElement("li");
+            li.className = "ing-row";
+            const n = document.createElement("span");
+            n.textContent = ing.name;
+            const a = document.createElement("span");
+            a.className = "ing-amount";
+            a.textContent = ing.amount || "";
+            li.appendChild(n);
+            li.appendChild(a);
+            list.appendChild(li);
+          });
+          sheetBody.appendChild(list);
+        }
+
+        sheetBody.scrollTop = 0;
+        if (typeof sheet.showModal === "function") {
+          sheet.showModal();
+        } else {
+          sheet.setAttribute("open", "");
+        }
+      }
+
+      function closeDetail() {
+        if (!sheet) return;
+        if (typeof sheet.close === "function") {
+          sheet.close();
+        } else {
+          sheet.removeAttribute("open");
+        }
+      }
+
+      if (grid) {
+        grid.addEventListener("click", function (ev) {
+          const card = ev.target.closest(".card");
+          if (!card) return;
+          const idx = Number(card.dataset.idx);
+          if (recipes[idx]) openDetail(recipes[idx]);
+        });
+      }
+
+      if (sheetClose) sheetClose.addEventListener("click", closeDetail);
+      if (sheet) {
+        sheet.addEventListener("click", function (ev) {
+          if (ev.target === sheet) closeDetail();
+        });
+      }
+
+      if (toolbar) {
+        window.addEventListener("scroll", function () {
+          toolbar.classList.toggle("stuck", window.scrollY > 40);
+        }, { passive: true });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -105,6 +105,43 @@ class RecipeTag(SQLModel, table=True):
     )
 
 
+class RecipeFamilyShare(SQLModel, table=True):
+    """Family-wide read-only menu share link (permanent until revoked in App)."""
+
+    __tablename__ = "recipe_family_shares"
+
+    id: UUID = Field(default_factory=new_uuid7, primary_key=True)
+    family_id: UUID = Field(
+        foreign_key="families.id",
+        ondelete="CASCADE",
+        index=True,
+    )
+    token: str = Field(max_length=32, unique=True, index=True)
+    created_by: UUID | None = Field(
+        default=None,
+        foreign_key="users.id",
+        ondelete="SET NULL",
+        nullable=True,
+    )
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    revoked_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
+
+
+class RecipeShareRead(SQLModel):
+    """Public share status for a family's recipe menu."""
+
+    enabled: bool
+    token: str | None = None
+    share_url: str | None = None
+    created_at: datetime | None = None
+
+
 class RecipeTagCreate(SQLModel):
     """POST body for adding a tag."""
 

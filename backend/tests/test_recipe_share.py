@@ -1,0 +1,217 @@
+"""Family recipe menu H5 share tests."""
+
+import uuid
+from io import BytesIO
+
+from httpx import AsyncClient
+from PIL import Image
+
+XIAOBAO = {"X-User-Id": "019000a0-1100-7000-8000-000000000003"}
+
+
+def _png_bytes(color: str = "orange") -> bytes:
+    buf = BytesIO()
+    Image.new("RGB", (8, 8), color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+async def _create_family(client: AsyncClient) -> str:
+    resp = await client.post(
+        "/api/v1/families", json={"name": f"菜单分享测试-{uuid.uuid4().hex[:8]}"}
+    )
+    assert resp.status_code in (200, 201), resp.text
+    return resp.json()["data"]["id"]
+
+
+async def _add_recipe(client: AsyncClient, fid: str, **overrides: object) -> dict:
+    payload: dict[str, object] = {
+        "name": "番茄炒蛋",
+        "emoji": "🍅",
+        "category": "晚餐",
+        "minutes": 15,
+        "difficulty": 1,
+        "servings": 2,
+        "ingredients": [
+            {"name": "番茄", "amount": "2个"},
+            {"name": "鸡蛋", "amount": "3个"},
+        ],
+        "steps": ["绝密步骤一：大火热油", "绝密步骤二：加秘密调料"],
+        "note": "酸甜下饭",
+    }
+    payload.update(overrides)
+    resp = await client.post(
+        f"/api/v1/families/{fid}/plugins/recipe/recipes", json=payload
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()["data"]
+
+
+async def test_share_lifecycle_idempotent_and_revoke(
+    client: AsyncClient, monkeypatch
+) -> None:
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "share_base_url", "http://198.51.100.10:8088")
+
+    fid = await _create_family(client)
+
+    # Disabled by default.
+    initial = await client.get(f"/api/v1/families/{fid}/plugins/recipe/share")
+    assert initial.status_code == 200
+    assert initial.json()["data"] == {
+        "enabled": False,
+        "token": None,
+        "share_url": None,
+        "created_at": None,
+    }
+
+    # Enable generates a permanent token + URL pointing at SHARE_BASE_URL.
+    enabled = await client.post(f"/api/v1/families/{fid}/plugins/recipe/share")
+    assert enabled.status_code == 200, enabled.text
+    data = enabled.json()["data"]
+    assert data["enabled"] is True
+    token1 = data["token"]
+    assert token1 and len(token1) >= 12
+    assert data["share_url"] == f"http://198.51.100.10:8088/s/recipe/{token1}"
+    assert data["created_at"] is not None
+
+    # Idempotent: calling POST again reuses the active token.
+    again = await client.post(f"/api/v1/families/{fid}/plugins/recipe/share")
+    assert again.status_code == 200
+    assert again.json()["data"]["token"] == token1
+
+    # Public H5 page works without auth even when menu is empty.
+    page = await client.get(f"/s/recipe/{token1}", headers={"X-User-Id": ""})
+    assert page.status_code == 200
+    assert "text/html" in page.headers["content-type"]
+    assert "还没有菜谱" in page.text
+
+    # Disable revokes the link immediately.
+    disabled = await client.delete(f"/api/v1/families/{fid}/plugins/recipe/share")
+    assert disabled.status_code == 200
+    assert disabled.json()["data"]["enabled"] is False
+
+    # Old token now returns an HTML 404 page (not JSON envelope).
+    revoked_page = await client.get(f"/s/recipe/{token1}")
+    assert revoked_page.status_code == 404
+    assert "text/html" in revoked_page.headers["content-type"]
+    assert "菜单分享已关闭" in revoked_page.text
+
+    # Re-enabling mints a brand-new token; old token stays dead.
+    reenabled = await client.post(f"/api/v1/families/{fid}/plugins/recipe/share")
+    token2 = reenabled.json()["data"]["token"]
+    assert token2 != token1
+    assert (await client.get(f"/s/recipe/{token1}")).status_code == 404
+    assert (await client.get(f"/s/recipe/{token2}")).status_code == 200
+
+
+async def test_public_menu_hides_steps_and_author_and_escapes_xss(
+    client: AsyncClient,
+) -> None:
+    fid = await _create_family(client)
+    recipe = await _add_recipe(
+        client,
+        fid,
+        name='秘制<script>alert("xss")</script>排骨',
+        category="晚餐",
+        steps=["不可外传的炒糖色秘诀"],
+        note="微甜不腻",
+    )
+    author_name = recipe["creator_name"]
+    assert author_name  # sanity check: internal API does have creator_name
+
+    # Upload a cover photo for this recipe.
+    up = await client.post(
+        f"/api/v1/families/{fid}/plugins/recipe/recipes/{recipe['id']}/cover",
+        files={"file": ("cover.png", _png_bytes(), "image/png")},
+    )
+    assert up.status_code == 200
+
+    token = (
+        await client.post(f"/api/v1/families/{fid}/plugins/recipe/share")
+    ).json()["data"]["token"]
+
+    resp = await client.get(f"/s/recipe/{token}")
+    assert resp.status_code == 200
+    body = resp.text
+
+    # Security headers present.
+    assert resp.headers.get("x-robots-tag") == "noindex, nofollow"
+    assert resp.headers.get("referrer-policy") == "no-referrer"
+    assert resp.headers.get("cache-control") == "no-store"
+    assert "default-src 'none'" in (resp.headers.get("content-security-policy") or "")
+
+    # Dish metadata & ingredients present; raw XSS escaped.
+    assert "&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;" in body
+    assert "<script>alert(" not in body
+    assert "番茄" in body
+    assert "微甜不腻" in body
+    assert f"/s/recipe/{token}/covers/{recipe['id']}?v=1" in body
+
+    # Privacy guarantees: steps, author name, and family_id never leak into H5.
+    assert "不可外传的炒糖色秘诀" not in body
+    assert author_name not in body
+    assert fid not in body
+
+    # Newly added recipe shows up immediately without regenerating link.
+    await _add_recipe(client, fid, name="蒜蓉西兰花", category="午餐", steps=["焯水"])
+    refreshed = await client.get(f"/s/recipe/{token}")
+    assert refreshed.status_code == 200
+    assert "蒜蓉西兰花" in refreshed.text
+    assert "共 2 道菜" in refreshed.text
+
+
+async def test_public_cover_is_scoped_to_shared_family(client: AsyncClient) -> None:
+    fid_a = await _create_family(client)
+    fid_b = await _create_family(client)
+
+    recipe_a = await _add_recipe(client, fid_a, name="A家红烧肉")
+    recipe_b = await _add_recipe(client, fid_b, name="B家机密菜")
+    recipe_no_cover = await _add_recipe(client, fid_a, name="无封面蛋花汤")
+
+    await client.post(
+        f"/api/v1/families/{fid_a}/plugins/recipe/recipes/{recipe_a['id']}/cover",
+        files={"file": ("a.png", _png_bytes("red"), "image/png")},
+    )
+    await client.post(
+        f"/api/v1/families/{fid_b}/plugins/recipe/recipes/{recipe_b['id']}/cover",
+        files={"file": ("b.png", _png_bytes("blue"), "image/png")},
+    )
+
+    token_a = (
+        await client.post(f"/api/v1/families/{fid_a}/plugins/recipe/share")
+    ).json()["data"]["token"]
+
+    # Same-family cover is readable via share token.
+    ok_cover = await client.get(f"/s/recipe/{token_a}/covers/{recipe_a['id']}?v=1")
+    assert ok_cover.status_code == 200
+    assert ok_cover.headers["content-type"] == "image/png"
+    assert ok_cover.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    # Cross-family recipe cover MUST be rejected with 404.
+    cross_cover = await client.get(f"/s/recipe/{token_a}/covers/{recipe_b['id']}?v=1")
+    assert cross_cover.status_code == 404
+
+    # Recipe without cover returns 404.
+    no_cover = await client.get(
+        f"/s/recipe/{token_a}/covers/{recipe_no_cover['id']}"
+    )
+    assert no_cover.status_code == 404
+
+    # Once revoked, cover stops working immediately too.
+    await client.delete(f"/api/v1/families/{fid_a}/plugins/recipe/share")
+    revoked_cover = await client.get(
+        f"/s/recipe/{token_a}/covers/{recipe_a['id']}?v=1"
+    )
+    assert revoked_cover.status_code == 404
+
+
+async def test_share_management_requires_membership(client: AsyncClient) -> None:
+    fid = await _create_family(client)
+    for method in ("GET", "POST", "DELETE"):
+        resp = await client.request(
+            method,
+            f"/api/v1/families/{fid}/plugins/recipe/share",
+            headers=XIAOBAO,
+        )
+        assert resp.status_code in (403, 404)

@@ -18,6 +18,10 @@ class Settings(BaseSettings):
 
     # Used to build invitation links + deep-link payloads. Override per env.
     web_base_url: str = "https://wo.app"
+    # Public base URL for externally-scanned H5 share pages (e.g. family recipe
+    # menu on a dedicated HTTP port or trusted-CA host). Falls back to
+    # `web_base_url` when blank.
+    share_base_url: str = ""
     deep_link_scheme: str = "wo"
 
     # Where uploaded files (photos, attachments) land on disk in dev. Production

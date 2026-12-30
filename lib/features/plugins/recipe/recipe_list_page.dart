@@ -8,6 +8,7 @@ import '../../../widgets/async_view.dart';
 import '../../../widgets/wo_card.dart';
 import 'recipe_edit_page.dart';
 import 'recipe_detail_page.dart';
+import 'recipe_share_sheet.dart';
 import 'recipe_style.dart';
 
 /// 菜谱首页：分类筛选 + 封面卡片双列网格浏览。
@@ -82,6 +83,13 @@ class _RecipeListPageState extends State<RecipeListPage> {
     if (changed == true) await _refreshSilently();
   }
 
+  Future<void> _openShare() async {
+    await showRecipeShareSheet(
+      context,
+      recipeCount: _items?.length ?? 0,
+    );
+  }
+
   List<Recipe> _filter(List<Recipe> all) => _category == null
       ? all
       : all.where((r) => r.category == _category).toList();
@@ -103,7 +111,16 @@ class _RecipeListPageState extends State<RecipeListPage> {
     final wo = context.wo;
     return WoScaffold(
       backgroundColor: wo.bg,
-      appBar: WoAppBar(title: const Text('菜谱')),
+      appBar: WoAppBar(
+        title: const Text('菜谱'),
+        actions: [
+          WoIconButton(
+            tooltip: '分享全部菜谱',
+            icon: const Icon(Icons.share_outlined),
+            onPressed: _openShare,
+          ),
+        ],
+      ),
       floatingActionButton: WoFloatingActionButton.extended(
         onPressed: _openEditor,
         icon: const Icon(Icons.add),
