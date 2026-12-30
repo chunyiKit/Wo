@@ -1,0 +1,61 @@
+# Production Docker Compose for running Wo backend on Mac (OrbStack / arm64)
+# behind a cloud Nginx TLS relay over Tailscale.
+#
+# Usage (from backend/):
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml logs -f backend
+#   docker compose -f docker-compose.prod.yml exec backend /app/.venv/bin/alembic upgrade head
+
+services:
+  db:
+    image: postgres:14-alpine
+    container_name: wo-prod-db
+    restart: unless-stopped
+    env_file:
+      - ./.runtime/postgres.env
+    environment:
+      TZ: Asia/Shanghai
+      PGTZ: Asia/Shanghai
+    volumes:
+      - wo_prod_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-wo} -d $${POSTGRES_DB:-wo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: wo-backend:prod
+    container_name: wo-prod-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ./.runtime/db.env
+      - ./.runtime/app.env
+    environment:
+      TZ: Asia/Shanghai
+      FORWARDED_ALLOW_IPS: "*"
+    ports:
+      # Default 0.0.0.0 avoids startup race if OrbStack launches before Tailscale
+      # brings up its interface after a Mac reboot.
+      - "${WO_BIND_HOST:-0.0.0.0}:8000:8000"
+    volumes:
+      - ./.runtime/storage:/var/lib/wo/storage
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  wo_prod_pgdata:

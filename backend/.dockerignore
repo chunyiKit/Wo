@@ -1,0 +1,14 @@
+.git
+.venv
+.runtime
+.pytest_cache
+.ruff_cache
+.mypy_cache
+__pycache__
+*.pyc
+*.pyo
+.env
+storage
+tests
+deploy/env/deploy.env
+deploy/tls/out

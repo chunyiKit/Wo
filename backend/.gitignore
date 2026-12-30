@@ -13,3 +13,6 @@ htmlcov/
 
 # Local uploaded files (photos, etc.) — production uses S3-style storage.
 storage/
+
+# Local Mac container runtime data (prod env secrets, uploads, backups, TLS)
+.runtime/

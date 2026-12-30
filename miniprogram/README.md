@@ -1,5 +1,7 @@
 # Wo 配套微信小程序
 
+> **[已废弃 / DEPRECATED · 2026-12-30]** 微信小程序不再计划上线，此目录仅作历史归档保留。后端已关闭 `WECHAT_SUBSCRIBE_ENABLED` 轮询，不再维护独立域名与 Let's Encrypt 证书。
+
 与 Wo Android App **账号互通、数据互通**的微信小程序。后端是同一个 FastAPI 服务
 （`/api/v1`），小程序只是另一个带 Bearer token 的客户端 —— 数据天然是同一份。
 
