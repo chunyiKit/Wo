@@ -1,4 +1,4 @@
-"""Public read-only H5 endpoints for shared family recipe menus.
+"""Public H5 endpoints for shared family recipe menus & dish ordering.
 
 Mounted at root (`/s/recipe/...`, outside `/api/v1`) so QR payloads stay short
 and easy to scan. No login required; access is gated solely by an active
@@ -6,14 +6,14 @@ unrevoked capability token in `recipe_family_shares`.
 
 Privacy boundary:
 - Never exposes `steps`, `created_by`, author names/avatars, or `family_id`.
-- Only serves read-only menu metadata, ingredients, optional note, and covers
-  belonging to the shared family.
+- Only serves menu metadata, ingredients, optional note, covers, and dish
+  ordering scoped strictly to the shared family.
 """
 
-from functools import lru_cache
 import hashlib
 import html
 import json
+from functools import lru_cache
 from pathlib import Path
 from uuid import UUID
 
@@ -22,9 +22,21 @@ from sqlmodel import select
 from starlette.responses import HTMLResponse, Response
 
 from app.api.deps import SessionDep
+from app.core.errors import AppError, ErrorCode
 from app.core.rate_limit import SlidingWindowRateLimiter, client_ip
-from app.plugins.recipe.models import DEFAULT_TAGS, Recipe
-from app.plugins.recipe.service import get_active_share_by_token, serve_recipe_cover
+from app.core.response import ApiResponse, ok
+from app.plugins.recipe.models import (
+    DEFAULT_TAGS,
+    Recipe,
+    RecipeOrderPublicCreate,
+    RecipeOrderPublicReceipt,
+)
+from app.plugins.recipe.service import (
+    build_public_order_receipt,
+    create_public_order,
+    get_active_share_by_token,
+    serve_recipe_cover,
+)
 
 public_router = APIRouter(prefix="/s/recipe", tags=["recipe-public"])
 
@@ -39,9 +51,11 @@ _COVER_TINTS = (
     "#E8DCC8",
 )
 
-# Per-IP rate limiters (generous enough for menus with dozens of cover photos).
+# Per-IP / per-token rate limiters (generous enough for menus with dozens of covers).
 _share_page_limiter = SlidingWindowRateLimiter(max_hits=60, window_seconds=60)
 _share_cover_limiter = SlidingWindowRateLimiter(max_hits=300, window_seconds=60)
+_share_order_ip_limiter = SlidingWindowRateLimiter(max_hits=20, window_seconds=60)
+_share_order_token_limiter = SlidingWindowRateLimiter(max_hits=10, window_seconds=60)
 
 _HTML_SECURITY_HEADERS = {
     "Cache-Control": "no-store",
@@ -50,6 +64,7 @@ _HTML_SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": (
         "default-src 'none'; "
+        "connect-src 'self'; "
         "img-src 'self' https: data:; "
         "style-src 'unsafe-inline'; "
         "script-src 'unsafe-inline'; "
@@ -151,8 +166,10 @@ def _render_recipe_cards(items: list[dict]) -> str:
         minutes = item["minutes"]
         time_text = f"{minutes}分钟" if minutes > 0 else "—"
         dots_html = _render_dots_html(item["difficulty"])
+        id_esc = html.escape(item["id"], quote=True)
         cards.append(
-            f'<button class="card" type="button" data-idx="{idx}">'
+            f'<article class="card" data-idx="{idx}" data-id="{id_esc}">'
+            f'<button class="card-main" type="button" data-idx="{idx}">'
             f'<div class="cover" style="background-color:{tint_esc}">'
             f'<span class="cover-emoji" aria-hidden="true">{emoji_esc}</span>'
             f"{img_html}{cat_html}"
@@ -165,6 +182,18 @@ def _render_recipe_cards(items: list[dict]) -> str:
             f"</div>"
             f"</div>"
             f"</button>"
+            f'<div class="card-order">'
+            f'<button class="order-add" type="button" data-action="add" data-idx="{idx}" '
+            f'aria-label="点一道{name_esc}">+ 点这道</button>'
+            f'<div class="stepper" hidden>'
+            f'<button class="step-btn" type="button" data-action="dec" data-idx="{idx}" '
+            f'aria-label="减少{name_esc}">−</button>'
+            f'<span class="step-qty" aria-live="polite">1</span>'
+            f'<button class="step-btn step-plus" type="button" data-action="inc" data-idx="{idx}" '
+            f'aria-label="增加{name_esc}">+</button>'
+            f"</div>"
+            f"</div>"
+            f"</article>"
         )
     return "\n      ".join(cards)
 
@@ -185,6 +214,7 @@ def _serialize_public_recipe(row: Recipe, token: str) -> dict:
         else None
     )
     return {
+        "id": str(row.id),
         "name": row.name,
         "emoji": row.emoji or "🍳",
         "category": row.category or "",
@@ -234,13 +264,15 @@ async def view_shared_menu(
     tpl = _load_template("menu.html")
     count_label = f"共 {len(items)} 道菜"
     page_title = "家庭菜单"
-    page_desc = f"手机扫码浏览全部家常菜（{count_label}）"
+    page_desc = f"手机扫码浏览全部家常菜并点餐（{count_label}）"
     has_items = len(items) > 0
+    order_url = f"/s/recipe/{share.token}/orders"
 
     rendered = (
         tpl.replace("__PAGE_TITLE__", html.escape(page_title, quote=True))
         .replace("__PAGE_DESC__", html.escape(page_desc, quote=True))
         .replace("__COUNT_LABEL__", html.escape(count_label, quote=True))
+        .replace("__ORDER_URL__", html.escape(order_url, quote=True))
         .replace("__TOOLBAR_HIDDEN__", "" if has_items else "hidden")
         .replace("__CATS_HIDDEN__", "" if categories else "hidden")
         .replace("__CATEGORY_CHIPS__", _render_category_chips(categories))
@@ -285,3 +317,41 @@ async def get_shared_recipe_cover(
         presign_ttl_seconds=600,
         extra_headers=_MEDIA_SECURITY_HEADERS,
     )
+
+
+@public_router.post(
+    "/{token}/orders",
+    response_model=ApiResponse[RecipeOrderPublicReceipt],
+    status_code=201,
+)
+async def submit_shared_menu_order(
+    token: str,
+    payload: RecipeOrderPublicCreate,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+) -> ApiResponse[RecipeOrderPublicReceipt]:
+    """Submit a dish order from an active shared H5 menu link."""
+    response.headers.update(_MEDIA_SECURITY_HEADERS)
+    response.headers["Cache-Control"] = "no-store"
+
+    ip = client_ip(request)
+    if not _share_order_token_limiter.check(
+        f"{ip}:{token}"
+    ) or not _share_order_ip_limiter.check(ip):
+        raise AppError(
+            ErrorCode.RATE_LIMIT,
+            "点餐提交过于频繁，请稍后再试",
+            status_code=429,
+        )
+
+    share = await get_active_share_by_token(session, token)
+    if share is None:
+        raise AppError(
+            ErrorCode.NOT_FOUND,
+            "菜单分享已关闭，无法提交点餐",
+            status_code=404,
+        )
+
+    order = await create_public_order(session, share, payload)
+    return ok(build_public_order_receipt(order))

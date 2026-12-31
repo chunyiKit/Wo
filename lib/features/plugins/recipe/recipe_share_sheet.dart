@@ -320,8 +320,8 @@ class _RecipeShareSheetState extends State<_RecipeShareSheet> {
 
   Widget _buildEnabled(TextTheme t, WoColors wo, String shareUrl) {
     final countHint = widget.recipeCount > 0
-        ? '共 ${widget.recipeCount} 道家常菜 · 仅浏览'
-        : '家庭菜谱 · 仅浏览';
+        ? '共 ${widget.recipeCount} 道家常菜 · 扫码点餐'
+        : '家庭菜谱 · 扫码点餐';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -384,7 +384,7 @@ class _RecipeShareSheetState extends State<_RecipeShareSheet> {
                   ),
                   const SizedBox(height: 14),
                   const Text(
-                    '手机扫码浏览全部菜谱',
+                    '手机扫码浏览菜谱并点餐',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -422,7 +422,7 @@ class _RecipeShareSheetState extends State<_RecipeShareSheet> {
         ),
         const SizedBox(height: WoTokens.space2),
         Text(
-          '永久有效，仅展示菜谱浏览（不含步骤与作者），可随时关闭。',
+          '永久有效，支持扫码浏览与点餐（不含步骤与作者），提交后将在 App 内收到通知，可随时关闭。',
           style: t.bodySmall?.copyWith(color: wo.fgDim),
           textAlign: TextAlign.center,
         ),
@@ -466,7 +466,7 @@ class _RecipeShareSheetState extends State<_RecipeShareSheet> {
           ),
           const SizedBox(height: WoTokens.space2),
           Text(
-            '开启后会生成永久有效的 H5 菜单二维码与链接，仅用于浏览全部菜谱，随时可再次关闭。',
+            '开启后会生成永久有效的 H5 菜单二维码与链接，支持浏览全部菜谱并点餐，随时可再次关闭。',
             style: t.bodySmall?.copyWith(color: wo.fgMid),
             textAlign: TextAlign.center,
           ),

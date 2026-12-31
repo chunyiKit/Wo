@@ -9,13 +9,17 @@ import '../features/plugins/chat/chat_page.dart';
 import '../features/plugins/chore/chore_list_page.dart';
 import '../features/plugins/pet/pet_detail_page.dart';
 import '../features/plugins/pet/pet_list_page.dart';
+import '../features/plugins/recipe/recipe_list_page.dart';
+import '../features/plugins/recipe/recipe_order_detail_page.dart';
 import '../widgets/wo_material_controls.dart';
 
 /// 通知点击跳转：根据 [WoNotification.deeplink] 打开对应页面。支持
-///   wo://family/{fid}/plugins/anniversary  → 纪念日列表
-///   wo://family/{fid}/plugins/accounting   → 记账
-///   wo://family/{fid}/plugins/chore        → 家务活
-///   wo://family/{fid}/members              → 家庭成员
+///   wo://family/{fid}/plugins/anniversary            → 纪念日列表
+///   wo://family/{fid}/plugins/accounting             → 记账
+///   wo://family/{fid}/plugins/chore                  → 家务活
+///   wo://family/{fid}/plugins/pet?pet={id}           → 宠物详情 / 列表
+///   wo://family/{fid}/plugins/recipe?order={orderId} → 点餐详情 / 菜谱列表
+///   wo://family/{fid}/members                        → 家庭成员
 ///
 /// 目标家庭与当前不同时先 [WoSession.switchFamily]（这些页面都按 currentFamilyId
 /// 取数）。deeplink 为空或无法识别则不跳转，调用方此时仅标记已读即可。
@@ -72,6 +76,9 @@ _Target? _resolve(String? deeplink) {
       'pet' => uri.queryParameters['pet']?.isNotEmpty == true
           ? PetDetailPage(petId: uri.queryParameters['pet']!)
           : const PetListPage(),
+      'recipe' => uri.queryParameters['order']?.isNotEmpty == true
+          ? RecipeOrderDetailPage(orderId: uri.queryParameters['order']!)
+          : const RecipeListPage(),
       _ => null,
     };
   } else if (rest.length == 1 && rest[0] == 'members') {

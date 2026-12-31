@@ -780,6 +780,83 @@ class RecipeShare {
       );
 }
 
+/// 分享菜单点餐里的单道菜品快照（对应后端 RecipeOrderItemRead）。
+class RecipeOrderItem {
+  const RecipeOrderItem({
+    required this.recipeId,
+    required this.name,
+    this.emoji = '🍳',
+    this.category = '',
+    this.quantity = 1,
+    this.coverUrl,
+    this.recipeExists = false,
+  });
+
+  final String recipeId;
+  final String name;
+  final String emoji;
+  final String category;
+  final int quantity;
+
+  /// 对应菜谱当前封面相对地址（已含 /api/v1 和 ?v=）；为空或菜谱已删时回退 emoji。
+  final String? coverUrl;
+
+  /// 菜谱当前是否仍在家庭菜谱库中（true 时可在详情页点击直达菜谱步骤）。
+  final bool recipeExists;
+
+  bool get hasCover => coverUrl != null && coverUrl!.isNotEmpty;
+
+  factory RecipeOrderItem.fromJson(Map<String, dynamic> j) => RecipeOrderItem(
+        recipeId: j['recipe_id'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        emoji: j['emoji'] as String? ?? '🍳',
+        category: j['category'] as String? ?? '',
+        quantity: (j['quantity'] as num?)?.toInt() ?? 1,
+        coverUrl: j['cover_url'] as String?,
+        recipeExists: j['recipe_exists'] as bool? ?? false,
+      );
+}
+
+/// 通过家庭菜谱 H5 分享链接提交的一笔点餐记录（只记录日期时间与菜品，无流转状态）。
+class RecipeOrder {
+  const RecipeOrder({
+    required this.id,
+    required this.familyId,
+    this.dinerName,
+    this.note,
+    this.items = const [],
+    required this.dishCount,
+    required this.totalQuantity,
+    this.createdAt,
+  });
+
+  final String id;
+  final String familyId;
+  final String? dinerName;
+  final String? note;
+  final List<RecipeOrderItem> items;
+  final int dishCount;
+  final int totalQuantity;
+  final DateTime? createdAt;
+
+  factory RecipeOrder.fromJson(Map<String, dynamic> j) {
+    final parsedItems = ((j['items'] as List?) ?? const [])
+        .map((e) => RecipeOrderItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+    return RecipeOrder(
+      id: j['id'] as String,
+      familyId: j['family_id'] as String? ?? '',
+      dinerName: j['diner_name'] as String?,
+      note: j['note'] as String?,
+      items: parsedItems,
+      dishCount: (j['dish_count'] as num?)?.toInt() ?? parsedItems.length,
+      totalQuantity: (j['total_quantity'] as num?)?.toInt() ??
+          parsedItems.fold<int>(0, (sum, item) => sum + item.quantity),
+      createdAt: _parseDate(j['created_at']),
+    );
+  }
+}
+
 /// 家务插件的一条待办（对应后端 chore_chores 表 / ChoreRead）。
 class Chore {
   const Chore({

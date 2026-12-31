@@ -15,18 +15,24 @@
     :root {
       color-scheme: light dark;
       --bg: #F8F1E7;
-      --bg-bar: rgba(248, 241, 231, 0.88);
+      --bg-bar: rgba(248, 241, 231, 0.90);
       --bg-elev: #FFFFFF;
       --bg-tint: #EFE4D6;
       --fg: #302219;
       --fg-mid: #736052;
       --fg-dim: #7D6655;
       --hairline: rgba(48, 34, 25, 0.12);
+      --input-border: rgba(48, 34, 25, 0.24);
       --accent: #A85D2D;
       --accent-deep: #915025;
       --accent-soft: #F2DFC9;
       --on-accent: #FFFFFF;
+      --danger: #B83A2D;
+      --danger-soft: rgba(184, 58, 45, 0.11);
+      --success: #2F7D4A;
+      --success-soft: rgba(47, 125, 74, 0.12);
       --shadow: 0 1px 2px rgba(42, 30, 20, 0.05), 0 6px 20px rgba(42, 30, 20, 0.07);
+      --shadow-float: 0 8px 28px rgba(42, 30, 20, 0.18), 0 2px 6px rgba(42, 30, 20, 0.08);
       --radius-card: 20px;
       --radius-chip: 999px;
       --radius-sheet: 26px;
@@ -35,18 +41,24 @@
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #160F0D;
-        --bg-bar: rgba(22, 15, 13, 0.88);
+        --bg-bar: rgba(22, 15, 13, 0.90);
         --bg-elev: #271C17;
         --bg-tint: #201612;
         --fg: #FFF0DB;
         --fg-mid: #CEB69E;
         --fg-dim: #A9907A;
         --hairline: rgba(217, 161, 106, 0.20);
+        --input-border: rgba(217, 161, 106, 0.34);
         --accent: #F2B779;
         --accent-deep: #F2B779;
         --accent-soft: #483020;
         --on-accent: #27170C;
+        --danger: #F28B82;
+        --danger-soft: rgba(242, 139, 130, 0.16);
+        --success: #7BD49A;
+        --success-soft: rgba(123, 212, 154, 0.16);
         --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+        --shadow-float: 0 10px 32px rgba(0, 0, 0, 0.55);
       }
     }
 
@@ -66,10 +78,34 @@
       min-height: 100%;
     }
 
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 2.5px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      clip-path: inset(50%);
+      overflow: hidden;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      border: 0;
+      white-space: nowrap;
+    }
+
     .page {
       max-width: 680px;
       margin: 0 auto;
-      padding-bottom: calc(40px + env(safe-area-inset-bottom));
+      padding-bottom: calc(44px + env(safe-area-inset-bottom));
+      transition: padding-bottom 0.2s ease;
+    }
+
+    .page.has-cart {
+      padding-bottom: calc(112px + env(safe-area-inset-bottom));
     }
 
     .hero {
@@ -128,7 +164,7 @@
       border: 1px solid var(--hairline);
       border-radius: 14px;
       padding: 0 12px;
-      height: 42px;
+      min-height: 44px;
       box-shadow: 0 1px 3px rgba(42, 30, 20, 0.04);
     }
 
@@ -141,7 +177,7 @@
       height: 17px;
       color: var(--fg-dim);
       flex-shrink: 0;
-      margin-right: 8px;
+      margin-inline-end: 8px;
     }
 
     .search-input {
@@ -150,9 +186,14 @@
       outline: 0;
       background: transparent;
       color: var(--fg);
-      font-size: 15px;
+      font: inherit;
+      font-size: max(1rem, 1em);
       line-height: 1.4;
       padding: 0;
+    }
+
+    .search-input:focus-visible {
+      outline: none;
     }
 
     .search-input::placeholder {
@@ -164,8 +205,8 @@
       border: 0;
       background: var(--bg-tint);
       color: var(--fg-mid);
-      width: 22px;
-      height: 22px;
+      width: 24px;
+      height: 24px;
       border-radius: 50%;
       font-size: 14px;
       line-height: 1;
@@ -173,7 +214,7 @@
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
-      margin-left: 6px;
+      margin-inline-start: 6px;
       padding: 0;
     }
 
@@ -199,6 +240,7 @@
       border: 1px solid var(--hairline);
       background: var(--bg-elev);
       color: var(--fg-mid);
+      font: inherit;
       font-size: 14px;
       font-weight: 600;
       padding: 7px 16px;
@@ -227,28 +269,41 @@
     }
 
     .card {
+      background: var(--bg-elev);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      border: 1.5px solid transparent;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .card.selected {
+      border-color: var(--accent);
+    }
+
+    .card[hidden] {
+      display: none;
+    }
+
+    .card-main {
       appearance: none;
       border: 0;
       padding: 0;
       text-align: left;
       font: inherit;
       color: inherit;
-      background: var(--bg-elev);
-      border-radius: var(--radius-card);
-      overflow: hidden;
-      box-shadow: var(--shadow);
+      background: transparent;
       cursor: pointer;
       display: flex;
       flex-direction: column;
-      transition: transform 0.14s ease;
+      flex: 1;
+      width: 100%;
     }
 
-    .card:active {
-      transform: scale(0.98);
-    }
-
-    .card[hidden] {
-      display: none;
+    .card-main:active {
+      opacity: 0.92;
     }
 
     .cover {
@@ -296,10 +351,10 @@
     }
 
     .card-body {
-      padding: 11px 12px 13px;
+      padding: 10px 12px 8px;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 6px;
     }
 
     .card-name {
@@ -350,6 +405,88 @@
       background: var(--accent);
     }
 
+    .card-order {
+      padding: 4px 10px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .order-add {
+      width: 100%;
+      min-height: 36px;
+      border: 1px solid var(--hairline);
+      background: var(--accent-soft);
+      color: var(--accent-deep);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 11px;
+      cursor: pointer;
+      padding: 6px 10px;
+      transition: background 0.14s ease, transform 0.12s ease;
+    }
+
+    .order-add:active {
+      transform: scale(0.97);
+    }
+
+    .order-add[hidden] {
+      display: none;
+    }
+
+    .stepper {
+      width: 100%;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--bg-tint);
+      border-radius: 11px;
+      padding: 3px;
+    }
+
+    .stepper[hidden] {
+      display: none;
+    }
+
+    .step-btn {
+      width: 32px;
+      height: 30px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--bg-elev);
+      color: var(--fg);
+      font: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .step-btn.step-plus {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+
+    .step-btn:active {
+      transform: scale(0.94);
+    }
+
+    .step-qty {
+      font-size: 14px;
+      font-weight: 800;
+      min-width: 24px;
+      text-align: center;
+      color: var(--fg);
+      font-variant-numeric: tabular-nums;
+    }
+
     .empty {
       text-align: center;
       padding: 64px 24px;
@@ -382,19 +519,146 @@
       color: var(--fg-dim);
     }
 
-    /* Native modal sheet for read-only dish preview */
+    /* Floating bottom order bar */
+    .order-bar-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+      pointer-events: none;
+    }
+
+    .order-bar-wrap[hidden] {
+      display: none;
+    }
+
+    .order-bar {
+      max-width: 652px;
+      margin: 0 auto;
+      pointer-events: auto;
+      background: var(--fg);
+      color: var(--bg);
+      border-radius: 20px;
+      padding: 10px 10px 10px 14px;
+      box-shadow: var(--shadow-float);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .order-bar {
+        background: #35251D;
+        color: var(--fg);
+        border: 1px solid var(--hairline);
+      }
+    }
+
+    .order-bar-info {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      padding: 0;
+      margin: 0;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .order-bar-badge {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.14);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .order-bar-count {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: var(--radius-chip);
+      background: var(--accent);
+      color: var(--on-accent);
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .order-bar-text {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .order-bar-title {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .order-bar-preview {
+      font-size: 12px;
+      opacity: 0.78;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .order-bar-cta {
+      flex-shrink: 0;
+      min-height: 44px;
+      padding: 0 18px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--accent);
+      color: var(--on-accent);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .order-bar-cta:active {
+      transform: scale(0.97);
+    }
+
+    /* Native modal sheet */
     dialog.sheet {
       margin: auto auto 0;
       padding: 0;
       border: 0;
       width: 100%;
       max-width: 560px;
-      max-height: 86dvh;
+      max-height: 88dvh;
       background: var(--bg);
       color: var(--fg);
       border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
       box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
       overflow: hidden;
+    }
+
+    dialog.sheet:modal {
       overscroll-behavior: contain;
     }
 
@@ -406,6 +670,8 @@
     }
 
     dialog.sheet::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
       background: rgba(18, 12, 9, 0.56);
       backdrop-filter: blur(3px);
       -webkit-backdrop-filter: blur(3px);
@@ -420,10 +686,17 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       padding: 14px 16px 12px;
       border-bottom: 1px solid var(--hairline);
       background: var(--bg);
+      flex-shrink: 0;
+    }
+
+    .sheet-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       flex-shrink: 0;
     }
 
@@ -438,9 +711,25 @@
       white-space: nowrap;
     }
 
+    .sheet-link-btn {
+      border: 0;
+      background: transparent;
+      color: var(--fg-mid);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .sheet-link-btn:active {
+      background: var(--bg-tint);
+    }
+
     .sheet-close {
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
       border: 0;
       background: var(--bg-tint);
@@ -456,11 +745,20 @@
 
     .sheet-scroll {
       overflow-y: auto;
-      padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+      padding: 16px;
       -webkit-overflow-scrolling: touch;
       display: flex;
       flex-direction: column;
       gap: 14px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .sheet-foot {
+      padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--hairline);
+      background: var(--bg);
+      flex-shrink: 0;
     }
 
     .sheet-cover {
@@ -507,7 +805,7 @@
     }
 
     .sheet-diff {
-      margin-left: auto;
+      margin-inline-start: auto;
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -571,26 +869,296 @@
       font-size: 14px;
       flex-shrink: 0;
     }
+
+    .primary-btn {
+      width: 100%;
+      min-height: 48px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--accent);
+      color: var(--on-accent);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 18px;
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .detail-order-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .detail-order-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fg-mid);
+    }
+
+    .detail-order-stepper {
+      width: 132px;
+      min-height: 44px;
+      padding: 4px;
+    }
+
+    .detail-order-stepper .step-btn {
+      width: 38px;
+      height: 36px;
+    }
+
+    /* Order checkout form */
+    .order-form {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .cart-list {
+      background: var(--bg-elev);
+      border-radius: 16px;
+      padding: 4px 14px;
+      box-shadow: var(--shadow);
+      list-style: none;
+      margin: 0;
+    }
+
+    .cart-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .cart-row:last-child {
+      border-bottom: 0;
+    }
+
+    .cart-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      font-size: 22px;
+    }
+
+    .cart-thumb img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .cart-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .cart-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cart-cat {
+      font-size: 12px;
+      color: var(--fg-dim);
+      margin-top: 2px;
+    }
+
+    .cart-stepper {
+      width: 102px;
+      min-height: 36px;
+      flex-shrink: 0;
+    }
+
+    .form-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fg);
+    }
+
+    .field-opt {
+      font-weight: 500;
+      color: var(--fg-dim);
+      font-size: 12px;
+      margin-inline-start: 4px;
+    }
+
+    .field input,
+    .field textarea {
+      width: 100%;
+      border: 1px solid var(--input-border);
+      background: var(--bg-elev);
+      color: var(--fg);
+      border-radius: 12px;
+      padding: 11px 12px;
+      font: inherit;
+      font-size: max(1rem, 1em);
+      line-height: 1.4;
+      min-height: 48px;
+    }
+
+    .field textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .field input::placeholder,
+    .field textarea::placeholder {
+      color: var(--fg-dim);
+    }
+
+    .alert-banner {
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.45;
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .alert-banner[hidden] {
+      display: none;
+    }
+
+    /* Receipt sheet */
+    .receipt-hero {
+      text-align: center;
+      padding: 8px 8px 4px;
+    }
+
+    .receipt-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--success-soft);
+      color: var(--success);
+      font-size: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .receipt-title {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .receipt-sub {
+      margin: 0;
+      font-size: 14px;
+      color: var(--fg-mid);
+    }
+
+    .receipt-time {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 5px 12px;
+      border-radius: var(--radius-chip);
+      background: var(--bg-tint);
+      color: var(--fg-mid);
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .receipt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 15px;
+    }
+
+    .receipt-row:last-child {
+      border-bottom: 0;
+    }
+
+    .receipt-dish {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .receipt-dish-name {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .receipt-qty {
+      flex-shrink: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-deep);
+      background: var(--accent-soft);
+      padding: 2px 9px;
+      border-radius: var(--radius-chip);
+      font-variant-numeric: tabular-nums;
+    }
   </style>
 </head>
-<body>
-  <main class="page">
+<body data-order-url="__ORDER_URL__">
+  <main class="page" id="page-root">
     <header class="hero">
       <h1 class="hero-title"><span aria-hidden="true">🍳</span><span>家庭菜单</span></h1>
       <span class="hero-count" id="dish-count">__COUNT_LABEL__</span>
     </header>
 
     <div class="toolbar" id="toolbar" __TOOLBAR_HIDDEN__>
-      <div class="search-wrap">
+      <search class="search-wrap">
         <div class="search-box">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7"></circle>
             <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
           </svg>
-          <input id="search-input" class="search-input" type="search" placeholder="搜索菜名或食材…" autocomplete="off" aria-label="搜索菜名或食材">
+          <input id="search-input" class="search-input" type="search" placeholder="搜索菜名或食材…" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-label="搜索菜名或食材">
           <button id="search-clear" class="search-clear" type="button" aria-label="清空搜索">×</button>
         </div>
-      </div>
+      </search>
       <div class="cats" id="cat-bar" role="toolbar" aria-label="菜谱分类" __CATS_HIDDEN__>
         __CATEGORY_CHIPS__
       </div>
@@ -606,22 +1174,91 @@
       <p class="empty-sub" id="empty-sub">__EMPTY_SUB__</p>
     </div>
 
-    <footer class="footer">家庭菜单 · 仅浏览</footer>
+    <footer class="footer">家庭菜单 · 浏览与点餐</footer>
   </main>
 
-  <dialog class="sheet" id="detail-sheet" aria-labelledby="sheet-title">
+  <div class="order-bar-wrap" id="order-bar-wrap" hidden>
+    <div class="order-bar" role="region" aria-label="已点菜品栏">
+      <button class="order-bar-info" id="order-bar-open" type="button">
+        <span class="order-bar-badge" aria-hidden="true">
+          🛎️
+          <span class="order-bar-count" id="order-bar-count">0</span>
+        </span>
+        <span class="order-bar-text">
+          <span class="order-bar-title" id="order-bar-title">已选 0 道菜</span>
+          <span class="order-bar-preview" id="order-bar-preview"></span>
+        </span>
+      </button>
+      <button class="order-bar-cta" id="order-bar-cta" type="button">选好了</button>
+    </div>
+  </div>
+
+  <p class="visually-hidden">点餐状态通知</p>
+  <div id="live-status" class="visually-hidden" aria-live="polite"></div>
+
+  <dialog class="sheet" id="detail-sheet" closedby="any" aria-labelledby="sheet-title">
     <div class="sheet-head">
       <h2 class="sheet-title" id="sheet-title"></h2>
       <button class="sheet-close" id="sheet-close" type="button" aria-label="关闭">×</button>
     </div>
     <div class="sheet-scroll" id="sheet-body"></div>
+    <div class="sheet-foot" id="detail-foot"></div>
+  </dialog>
+
+  <dialog class="sheet" id="order-sheet" closedby="any" aria-labelledby="order-sheet-title">
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="order-sheet-title">确认点餐</h2>
+      <div class="sheet-head-actions">
+        <button class="sheet-link-btn" id="order-clear" type="button">清空</button>
+        <button class="sheet-close" id="order-close" type="button" aria-label="关闭">×</button>
+      </div>
+    </div>
+    <form class="order-form" id="order-form" method="post" action="__ORDER_URL__">
+      <div class="sheet-scroll">
+        <div class="alert-banner" id="order-error" role="alert" hidden></div>
+        <div class="sec-head">
+          <span>已选菜品</span>
+          <span class="sec-sub" id="order-summary-sub"></span>
+        </div>
+        <ul class="cart-list" id="cart-list"></ul>
+        <div class="form-fields">
+          <div class="field">
+            <label for="diner-name">点餐人<span class="field-opt">（选填）</span></label>
+            <input id="diner-name" name="diner_name" type="text" maxlength="32" autocomplete="nickname" enterkeyhint="next" placeholder="比如：小宝 / 朋友">
+          </div>
+          <div class="field">
+            <label for="order-note">备注<span class="field-opt">（选填）</span></label>
+            <textarea id="order-note" name="note" maxlength="200" enterkeyhint="done" placeholder="比如：少辣、不要香菜、今晚想吃…"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <button class="primary-btn" id="order-submit" type="submit">提交点餐</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="sheet" id="receipt-sheet" closedby="any" aria-labelledby="receipt-sheet-title">
+    <div class="sheet-head">
+      <h2 class="sheet-title" id="receipt-sheet-title">点餐成功</h2>
+      <button class="sheet-close" id="receipt-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="sheet-scroll" id="receipt-body"></div>
+    <div class="sheet-foot">
+      <button class="primary-btn" id="receipt-done" type="button">继续看菜单</button>
+    </div>
   </dialog>
 
   <script id="menu-data" type="application/json">__MENU_DATA_JSON__</script>
   <script>
     (function () {
+      const MAX_QTY = 20;
       const dataEl = document.getElementById("menu-data");
       const recipes = dataEl ? JSON.parse(dataEl.textContent || "[]") : [];
+      const orderUrl = document.body.dataset.orderUrl || "";
+      const draftKey = orderUrl ? ("wo_recipe_cart:" + orderUrl) : "";
+
+      const pageRoot = document.getElementById("page-root");
       const grid = document.getElementById("recipe-grid");
       const cards = grid ? Array.from(grid.querySelectorAll(".card")) : [];
       const catBar = document.getElementById("cat-bar");
@@ -632,18 +1269,492 @@
       const emptyTitle = document.getElementById("empty-title");
       const emptySub = document.getElementById("empty-sub");
       const toolbar = document.getElementById("toolbar");
-      const sheet = document.getElementById("detail-sheet");
+      const liveStatus = document.getElementById("live-status");
+
+      const detailSheet = document.getElementById("detail-sheet");
       const sheetTitle = document.getElementById("sheet-title");
       const sheetBody = document.getElementById("sheet-body");
+      const detailFoot = document.getElementById("detail-foot");
       const sheetClose = document.getElementById("sheet-close");
+
+      const orderBarWrap = document.getElementById("order-bar-wrap");
+      const orderBarOpen = document.getElementById("order-bar-open");
+      const orderBarCta = document.getElementById("order-bar-cta");
+      const orderBarCount = document.getElementById("order-bar-count");
+      const orderBarTitle = document.getElementById("order-bar-title");
+      const orderBarPreview = document.getElementById("order-bar-preview");
+
+      const orderSheet = document.getElementById("order-sheet");
+      const orderClose = document.getElementById("order-close");
+      const orderClear = document.getElementById("order-clear");
+      const orderForm = document.getElementById("order-form");
+      const orderError = document.getElementById("order-error");
+      const orderSummarySub = document.getElementById("order-summary-sub");
+      const cartList = document.getElementById("cart-list");
+      const dinerNameInput = document.getElementById("diner-name");
+      const orderNoteInput = document.getElementById("order-note");
+      const orderSubmitBtn = document.getElementById("order-submit");
+
+      const receiptSheet = document.getElementById("receipt-sheet");
+      const receiptClose = document.getElementById("receipt-close");
+      const receiptDone = document.getElementById("receipt-done");
+      const receiptBody = document.getElementById("receipt-body");
+
+      const recipeById = new Map();
+      const idxById = new Map();
+      recipes.forEach(function (r, idx) {
+        if (r && r.id) {
+          recipeById.set(r.id, r);
+          idxById.set(r.id, idx);
+        }
+      });
 
       let activeCat = "";
       let query = "";
+      let detailIdx = null;
+      let submitting = false;
+      // Preserve insertion order: Map<recipeId, quantity>
+      const cart = new Map();
+
+      function announce(msg) {
+        if (!liveStatus) return;
+        liveStatus.textContent = "";
+        window.requestAnimationFrame(function () {
+          liveStatus.textContent = msg;
+        });
+      }
+
+      function saveDraft() {
+        if (!draftKey) return;
+        try {
+          const entries = [];
+          cart.forEach(function (qty, id) {
+            entries.push([id, qty]);
+          });
+          if (entries.length === 0) {
+            window.sessionStorage.removeItem(draftKey);
+          } else {
+            window.sessionStorage.setItem(draftKey, JSON.stringify(entries));
+          }
+        } catch (_) {}
+      }
+
+      function loadDraft() {
+        if (!draftKey) return;
+        try {
+          const raw = window.sessionStorage.getItem(draftKey);
+          if (!raw) return;
+          const entries = JSON.parse(raw);
+          if (!Array.isArray(entries)) return;
+          entries.forEach(function (pair) {
+            if (!Array.isArray(pair) || pair.length !== 2) return;
+            const id = String(pair[0]);
+            const qty = Math.min(MAX_QTY, Math.max(0, Number(pair[1]) || 0));
+            if (qty > 0 && recipeById.has(id)) {
+              cart.set(id, qty);
+            }
+          });
+        } catch (_) {}
+      }
+
+      function openDialog(dlg) {
+        if (!dlg) return;
+        if (typeof dlg.showModal === "function") {
+          if (!dlg.open) dlg.showModal();
+        } else {
+          dlg.setAttribute("open", "");
+        }
+      }
+
+      function closeDialog(dlg) {
+        if (!dlg) return;
+        if (typeof dlg.close === "function") {
+          if (dlg.open) dlg.close();
+        } else {
+          dlg.removeAttribute("open");
+        }
+      }
+
+      // Mandatory light-dismiss fallback for browsers without <dialog closedby="any">
+      function wireBackdropDismiss(dlg) {
+        if (!dlg) return;
+        if (!("closedBy" in HTMLDialogElement.prototype)) {
+          dlg.addEventListener("click", function (event) {
+            if (event.target !== dlg) return;
+            const rect = dlg.getBoundingClientRect();
+            const inside = (
+              rect.top <= event.clientY &&
+              event.clientY <= rect.top + rect.height &&
+              rect.left <= event.clientX &&
+              event.clientX <= rect.left + rect.width
+            );
+            if (!inside) closeDialog(dlg);
+          });
+        }
+      }
+
+      [detailSheet, orderSheet, receiptSheet].forEach(wireBackdropDismiss);
 
       function diffText(level) {
         if (level === 1) return "简单";
         if (level === 2) return "中等";
         return "有点难";
+      }
+
+      function cartTotals() {
+        let dishes = 0;
+        let qty = 0;
+        cart.forEach(function (n) {
+          if (n > 0) {
+            dishes += 1;
+            qty += n;
+          }
+        });
+        return { dishes: dishes, qty: qty };
+      }
+
+      function countSummaryText(dishes, qty) {
+        if (dishes === qty) return "共 " + dishes + " 道菜";
+        return dishes + " 道菜 · 共 " + qty + " 份";
+      }
+
+      function syncCardControl(idx) {
+        const card = cards[idx];
+        const item = recipes[idx];
+        if (!card || !item) return;
+        const qty = cart.get(item.id) || 0;
+        const addBtn = card.querySelector(".order-add");
+        const stepper = card.querySelector(".stepper");
+        const qtyEl = card.querySelector(".step-qty");
+        card.classList.toggle("selected", qty > 0);
+        if (addBtn) addBtn.hidden = qty > 0;
+        if (stepper) stepper.hidden = qty <= 0;
+        if (qtyEl) qtyEl.textContent = String(qty);
+      }
+
+      function renderDetailFoot() {
+        if (!detailFoot || detailIdx === null) return;
+        const item = recipes[detailIdx];
+        if (!item) return;
+        const qty = cart.get(item.id) || 0;
+        detailFoot.textContent = "";
+
+        if (qty <= 0) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "primary-btn";
+          btn.textContent = "+ 加入点餐";
+          btn.addEventListener("click", function () {
+            setItemQty(item.id, 1);
+          });
+          detailFoot.appendChild(btn);
+          return;
+        }
+
+        const row = document.createElement("div");
+        row.className = "detail-order-row";
+
+        const label = document.createElement("span");
+        label.className = "detail-order-label";
+        label.textContent = "已加入点餐";
+        row.appendChild(label);
+
+        const stepper = document.createElement("div");
+        stepper.className = "stepper detail-order-stepper";
+
+        const dec = document.createElement("button");
+        dec.type = "button";
+        dec.className = "step-btn";
+        dec.setAttribute("aria-label", "减少" + item.name);
+        dec.textContent = "−";
+        dec.addEventListener("click", function () {
+          setItemQty(item.id, (cart.get(item.id) || 0) - 1);
+        });
+
+        const num = document.createElement("span");
+        num.className = "step-qty";
+        num.textContent = String(qty);
+
+        const inc = document.createElement("button");
+        inc.type = "button";
+        inc.className = "step-btn step-plus";
+        inc.setAttribute("aria-label", "增加" + item.name);
+        inc.textContent = "+";
+        inc.addEventListener("click", function () {
+          setItemQty(item.id, (cart.get(item.id) || 0) + 1);
+        });
+
+        stepper.appendChild(dec);
+        stepper.appendChild(num);
+        stepper.appendChild(inc);
+        row.appendChild(stepper);
+        detailFoot.appendChild(row);
+      }
+
+      function renderOrderBar() {
+        const totals = cartTotals();
+        const hasItems = totals.qty > 0;
+        if (orderBarWrap) orderBarWrap.hidden = !hasItems;
+        if (pageRoot) pageRoot.classList.toggle("has-cart", hasItems);
+        if (!hasItems) return;
+
+        if (orderBarCount) orderBarCount.textContent = String(totals.qty);
+        if (orderBarTitle) {
+          orderBarTitle.textContent = "已选 " + countSummaryText(totals.dishes, totals.qty);
+        }
+        if (orderBarPreview) {
+          const names = [];
+          cart.forEach(function (qty, id) {
+            const r = recipeById.get(id);
+            if (!r) return;
+            names.push(qty > 1 ? (r.name + "×" + qty) : r.name);
+          });
+          orderBarPreview.textContent = names.join("、");
+        }
+      }
+
+      function showOrderError(msg) {
+        if (!orderError) return;
+        if (!msg) {
+          orderError.hidden = true;
+          orderError.textContent = "";
+        } else {
+          orderError.textContent = msg;
+          orderError.hidden = false;
+        }
+      }
+
+      function renderCartSheet() {
+        if (!cartList) return;
+        const totals = cartTotals();
+        cartList.textContent = "";
+
+        if (totals.dishes === 0) {
+          closeDialog(orderSheet);
+          return;
+        }
+
+        if (orderSummarySub) {
+          orderSummarySub.textContent = countSummaryText(totals.dishes, totals.qty);
+        }
+        if (orderSubmitBtn && !submitting) {
+          orderSubmitBtn.textContent = "提交点餐（" + countSummaryText(totals.dishes, totals.qty) + "）";
+          orderSubmitBtn.disabled = false;
+        }
+
+        cart.forEach(function (qty, id) {
+          const item = recipeById.get(id);
+          if (!item) return;
+
+          const li = document.createElement("li");
+          li.className = "cart-row";
+
+          const thumb = document.createElement("div");
+          thumb.className = "cart-thumb";
+          thumb.style.backgroundColor = item.tint || "#FCE4D4";
+          const emoji = document.createElement("span");
+          emoji.setAttribute("aria-hidden", "true");
+          emoji.textContent = item.emoji || "🍳";
+          thumb.appendChild(emoji);
+          if (item.cover_url) {
+            const img = document.createElement("img");
+            img.src = item.cover_url;
+            img.alt = "";
+            img.decoding = "async";
+            img.addEventListener("error", function () { img.remove(); });
+            thumb.appendChild(img);
+          }
+          li.appendChild(thumb);
+
+          const info = document.createElement("div");
+          info.className = "cart-info";
+          const name = document.createElement("div");
+          name.className = "cart-name";
+          name.textContent = item.name;
+          info.appendChild(name);
+          if (item.category) {
+            const cat = document.createElement("div");
+            cat.className = "cart-cat";
+            cat.textContent = item.category;
+            info.appendChild(cat);
+          }
+          li.appendChild(info);
+
+          const stepper = document.createElement("div");
+          stepper.className = "stepper cart-stepper";
+
+          const dec = document.createElement("button");
+          dec.type = "button";
+          dec.className = "step-btn";
+          dec.setAttribute("aria-label", "减少" + item.name);
+          dec.textContent = "−";
+          dec.addEventListener("click", function () {
+            setItemQty(id, (cart.get(id) || 0) - 1);
+          });
+
+          const num = document.createElement("span");
+          num.className = "step-qty";
+          num.textContent = String(qty);
+
+          const inc = document.createElement("button");
+          inc.type = "button";
+          inc.className = "step-btn step-plus";
+          inc.setAttribute("aria-label", "增加" + item.name);
+          inc.textContent = "+";
+          inc.addEventListener("click", function () {
+            setItemQty(id, (cart.get(id) || 0) + 1);
+          });
+
+          stepper.appendChild(dec);
+          stepper.appendChild(num);
+          stepper.appendChild(inc);
+          li.appendChild(stepper);
+
+          cartList.appendChild(li);
+        });
+      }
+
+      function setItemQty(id, nextQty) {
+        if (!recipeById.has(id)) return;
+        const clamped = Math.min(MAX_QTY, Math.max(0, nextQty));
+        const item = recipeById.get(id);
+        if (clamped === 0) {
+          cart.delete(id);
+          announce("已移除 " + item.name);
+        } else {
+          cart.set(id, clamped);
+          announce("已选 " + item.name + " " + clamped + " 份");
+        }
+        saveDraft();
+        const idx = idxById.get(id);
+        if (idx !== undefined) syncCardControl(idx);
+        renderOrderBar();
+        if (detailSheet && detailSheet.open && detailIdx === idx) {
+          renderDetailFoot();
+        }
+        if (orderSheet && orderSheet.open) {
+          showOrderError("");
+          renderCartSheet();
+        }
+      }
+
+      function clearCart() {
+        const ids = Array.from(cart.keys());
+        cart.clear();
+        saveDraft();
+        ids.forEach(function (id) {
+          const idx = idxById.get(id);
+          if (idx !== undefined) syncCardControl(idx);
+        });
+        renderOrderBar();
+        if (detailSheet && detailSheet.open) renderDetailFoot();
+        closeDialog(orderSheet);
+      }
+
+      function openOrderSheet() {
+        if (cartTotals().qty <= 0) return;
+        showOrderError("");
+        renderCartSheet();
+        openDialog(orderSheet);
+      }
+
+      function openReceiptSheet(receipt) {
+        if (!receiptBody) return;
+        receiptBody.textContent = "";
+
+        const hero = document.createElement("div");
+        hero.className = "receipt-hero";
+
+        const icon = document.createElement("div");
+        icon.className = "receipt-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = "✓";
+        hero.appendChild(icon);
+
+        const title = document.createElement("h3");
+        title.className = "receipt-title";
+        title.textContent = "点餐已提交";
+        hero.appendChild(title);
+
+        const sub = document.createElement("p");
+        sub.className = "receipt-sub";
+        sub.textContent = "已通知家人，可在 App 中查看完整点餐详情";
+        hero.appendChild(sub);
+
+        const timePill = document.createElement("div");
+        timePill.className = "receipt-time";
+        timePill.textContent = "🕒 下单时间：" + (receipt.ordered_at_label || "");
+        hero.appendChild(timePill);
+        receiptBody.appendChild(hero);
+
+        if (receipt.diner_name) {
+          const dinerBox = document.createElement("div");
+          dinerBox.className = "note-box";
+          const tag = document.createElement("span");
+          tag.setAttribute("aria-hidden", "true");
+          tag.textContent = "👤";
+          const txt = document.createElement("div");
+          txt.textContent = "点餐人：" + receipt.diner_name;
+          dinerBox.appendChild(tag);
+          dinerBox.appendChild(txt);
+          receiptBody.appendChild(dinerBox);
+        }
+
+        if (receipt.note) {
+          const noteBox = document.createElement("div");
+          noteBox.className = "note-box";
+          const tag = document.createElement("span");
+          tag.setAttribute("aria-hidden", "true");
+          tag.textContent = "📝";
+          const txt = document.createElement("div");
+          txt.textContent = "备注：" + receipt.note;
+          noteBox.appendChild(tag);
+          noteBox.appendChild(txt);
+          receiptBody.appendChild(noteBox);
+        }
+
+        const secHead = document.createElement("div");
+        secHead.className = "sec-head";
+        const secTitle = document.createElement("span");
+        secTitle.textContent = "本次点单";
+        const secSub = document.createElement("span");
+        secSub.className = "sec-sub";
+        secSub.textContent = countSummaryText(
+          receipt.dish_count || (receipt.items || []).length,
+          receipt.total_quantity || (receipt.items || []).length
+        );
+        secHead.appendChild(secTitle);
+        secHead.appendChild(secSub);
+        receiptBody.appendChild(secHead);
+
+        const list = document.createElement("ul");
+        list.className = "ing-list";
+        (receipt.items || []).forEach(function (dish) {
+          const li = document.createElement("li");
+          li.className = "receipt-row";
+
+          const left = document.createElement("span");
+          left.className = "receipt-dish";
+          const em = document.createElement("span");
+          em.setAttribute("aria-hidden", "true");
+          em.textContent = dish.emoji || "🍳";
+          const nm = document.createElement("span");
+          nm.className = "receipt-dish-name";
+          nm.textContent = dish.name || "";
+          left.appendChild(em);
+          left.appendChild(nm);
+
+          const qty = document.createElement("span");
+          qty.className = "receipt-qty";
+          qty.textContent = "×" + (dish.quantity || 1);
+
+          li.appendChild(left);
+          li.appendChild(qty);
+          list.appendChild(li);
+        });
+        receiptBody.appendChild(list);
+
+        openDialog(receiptSheet);
       }
 
       // Gracefully fall back to emoji placeholder if any cover image fails to load.
@@ -730,8 +1841,10 @@
         return wrap;
       }
 
-      function openDetail(item) {
-        if (!sheet || !sheetTitle || !sheetBody) return;
+      function openDetail(idx) {
+        const item = recipes[idx];
+        if (!item || !detailSheet || !sheetTitle || !sheetBody) return;
+        detailIdx = idx;
         sheetTitle.textContent = item.name;
         sheetBody.textContent = "";
 
@@ -826,36 +1939,122 @@
           sheetBody.appendChild(list);
         }
 
+        renderDetailFoot();
         sheetBody.scrollTop = 0;
-        if (typeof sheet.showModal === "function") {
-          sheet.showModal();
-        } else {
-          sheet.setAttribute("open", "");
-        }
-      }
-
-      function closeDetail() {
-        if (!sheet) return;
-        if (typeof sheet.close === "function") {
-          sheet.close();
-        } else {
-          sheet.removeAttribute("open");
-        }
+        openDialog(detailSheet);
       }
 
       if (grid) {
         grid.addEventListener("click", function (ev) {
-          const card = ev.target.closest(".card");
-          if (!card) return;
-          const idx = Number(card.dataset.idx);
-          if (recipes[idx]) openDetail(recipes[idx]);
+          const actionBtn = ev.target.closest("[data-action]");
+          if (actionBtn) {
+            ev.stopPropagation();
+            const idx = Number(actionBtn.dataset.idx);
+            const item = recipes[idx];
+            if (!item) return;
+            const cur = cart.get(item.id) || 0;
+            const action = actionBtn.dataset.action;
+            if (action === "add" || action === "inc") {
+              setItemQty(item.id, cur + 1);
+            } else if (action === "dec") {
+              setItemQty(item.id, cur - 1);
+            }
+            return;
+          }
+          const mainBtn = ev.target.closest(".card-main");
+          if (!mainBtn) return;
+          const idx = Number(mainBtn.dataset.idx);
+          if (recipes[idx]) openDetail(idx);
         });
       }
 
-      if (sheetClose) sheetClose.addEventListener("click", closeDetail);
-      if (sheet) {
-        sheet.addEventListener("click", function (ev) {
-          if (ev.target === sheet) closeDetail();
+      if (sheetClose) sheetClose.addEventListener("click", function () { closeDialog(detailSheet); });
+      if (orderClose) orderClose.addEventListener("click", function () { closeDialog(orderSheet); });
+      if (receiptClose) receiptClose.addEventListener("click", function () { closeDialog(receiptSheet); });
+      if (receiptDone) receiptDone.addEventListener("click", function () { closeDialog(receiptSheet); });
+      if (orderBarOpen) orderBarOpen.addEventListener("click", openOrderSheet);
+      if (orderBarCta) orderBarCta.addEventListener("click", openOrderSheet);
+      if (orderClear) orderClear.addEventListener("click", clearCart);
+
+      if (dinerNameInput) {
+        dinerNameInput.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") {
+            if (ev.isComposing || ev.keyCode === 229) return;
+            ev.preventDefault();
+            if (orderNoteInput) orderNoteInput.focus();
+          }
+        });
+      }
+
+      if (orderForm) {
+        orderForm.addEventListener("submit", async function (ev) {
+          ev.preventDefault();
+          if (submitting) return;
+          const items = [];
+          cart.forEach(function (qty, id) {
+            if (qty > 0) items.push({ recipe_id: id, quantity: qty });
+          });
+          if (items.length === 0) {
+            showOrderError("请先选择至少一道菜品");
+            return;
+          }
+
+          submitting = true;
+          showOrderError("");
+          if (orderSubmitBtn) {
+            orderSubmitBtn.disabled = true;
+            orderSubmitBtn.textContent = "正在提交…";
+          }
+
+          try {
+            const payload = {
+              items: items,
+              diner_name: dinerNameInput ? dinerNameInput.value.trim() || null : null,
+              note: orderNoteInput ? orderNoteInput.value.trim() || null : null
+            };
+            const res = await fetch(orderUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+              },
+              body: JSON.stringify(payload)
+            });
+            let body = null;
+            try {
+              body = await res.json();
+            } catch (_) {}
+
+            if (!res.ok || !body || body.success !== true || !body.data) {
+              const errMsg = (body && body.error && body.error.message)
+                ? body.error.message
+                : (res.status === 429
+                    ? "提交过于频繁，请稍后再试"
+                    : "提交失败，请检查网络后重试");
+              showOrderError(errMsg);
+              announce(errMsg);
+              return;
+            }
+
+            const receipt = body.data;
+            clearCart();
+            if (orderNoteInput) orderNoteInput.value = "";
+            announce("点餐已提交，已通知家人");
+            openReceiptSheet(receipt);
+          } catch (_) {
+            const errMsg = "网络异常，提交失败，请稍后重试";
+            showOrderError(errMsg);
+            announce(errMsg);
+          } finally {
+            submitting = false;
+            const totals = cartTotals();
+            if (orderSubmitBtn) {
+              orderSubmitBtn.disabled = totals.qty <= 0;
+              orderSubmitBtn.textContent = totals.qty > 0
+                ? ("提交点餐（" + countSummaryText(totals.dishes, totals.qty) + "）")
+                : "提交点餐";
+            }
+          }
         });
       }
 
@@ -864,6 +2063,14 @@
           toolbar.classList.toggle("stuck", window.scrollY > 40);
         }, { passive: true });
       }
+
+      // Restore any in-progress cart draft for this share link.
+      loadDraft();
+      cart.forEach(function (_, id) {
+        const idx = idxById.get(id);
+        if (idx !== undefined) syncCardControl(idx);
+      });
+      renderOrderBar();
     })();
   </script>
 </body>

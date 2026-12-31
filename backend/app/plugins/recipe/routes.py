@@ -23,6 +23,7 @@ from app.plugins.photo.service import validate_image
 from app.plugins.recipe.models import (
     Recipe,
     RecipeCreate,
+    RecipeOrderRead,
     RecipeRead,
     RecipeShareRead,
     RecipeTagCreate,
@@ -33,10 +34,13 @@ from app.plugins.recipe.service import (
     build_cover_storage_key,
     build_read,
     build_share_read,
+    delete_order,
     delete_tag,
     disable_share,
     enable_share,
     get_active_share,
+    get_order,
+    list_orders,
     list_tags,
     serve_recipe_cover,
 )
@@ -335,3 +339,43 @@ async def disable_recipe_share(
     await require_membership(session, current_user.id, family_id)
     await disable_share(session, family_id)
     return ok(build_share_read(None))
+
+
+# ---- Dish orders submitted via shared H5 menu ----------------------------
+
+
+@router.get("/orders", response_model=ApiResponse[list[RecipeOrderRead]])
+async def list_recipe_orders(
+    family_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+    limit: int = 50,
+) -> ApiResponse[list[RecipeOrderRead]]:
+    """List submitted dish orders for this family, newest first."""
+    await require_membership(session, current_user.id, family_id)
+    return ok(await list_orders(session, family_id, limit=limit))
+
+
+@router.get("/orders/{order_id}", response_model=ApiResponse[RecipeOrderRead])
+async def get_recipe_order(
+    family_id: UUID,
+    order_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+) -> ApiResponse[RecipeOrderRead]:
+    """Read a single dish order's full details."""
+    await require_membership(session, current_user.id, family_id)
+    return ok(await get_order(session, family_id, order_id))
+
+
+@router.delete("/orders/{order_id}", response_model=ApiResponse[dict])
+async def delete_recipe_order(
+    family_id: UUID,
+    order_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+) -> ApiResponse[dict]:
+    """Delete a historical dish order record."""
+    await require_membership(session, current_user.id, family_id)
+    await delete_order(session, family_id, order_id)
+    return ok({"deleted": str(order_id)})

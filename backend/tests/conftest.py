@@ -12,13 +12,20 @@ def _reset_login_limiter() -> None:
     """Login limiters are process-global; clear them so per-test counts start fresh."""
     from app.api.v1.routes.auth import _login_ip_limiter, _login_phone_limiter
     from app.api.v1.routes.wechat import _wechat_ip_limiter
-    from app.plugins.recipe.public import _share_cover_limiter, _share_page_limiter
+    from app.plugins.recipe.public import (
+        _share_cover_limiter,
+        _share_order_ip_limiter,
+        _share_order_token_limiter,
+        _share_page_limiter,
+    )
 
     _login_ip_limiter.reset()
     _login_phone_limiter.reset()
     _wechat_ip_limiter.reset()
     _share_page_limiter.reset()
     _share_cover_limiter.reset()
+    _share_order_ip_limiter.reset()
+    _share_order_token_limiter.reset()
 
 
 @pytest.fixture

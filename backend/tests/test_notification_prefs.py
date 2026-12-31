@@ -89,18 +89,22 @@ async def test_sources_include_installed_plugins_with_notifications(
 ) -> None:
     headers = await _register_user(client)
     fid = await _new_family(client, headers)
-    # chore 有通知机制；recipe 没有。
+    # chore、recipe 有通知机制；memory 没有。
     await client.post(
         f"/api/v1/families/{fid}/plugins", json={"plugin_id": "chore"}, headers=headers
     )
     await client.post(
         f"/api/v1/families/{fid}/plugins", json={"plugin_id": "recipe"}, headers=headers
     )
+    await client.post(
+        f"/api/v1/families/{fid}/plugins", json={"plugin_id": "memory"}, headers=headers
+    )
     res = await client.get("/api/v1/me/notification-preferences", headers=headers)
     keys = [s["key"] for s in res.json()["data"]["sources"]]
     assert "family" in keys
     assert "chore" in keys
-    assert "recipe" not in keys
+    assert "recipe" in keys
+    assert "memory" not in keys
 
 
 # ---- 接口：读写 ------------------------------------------------------------

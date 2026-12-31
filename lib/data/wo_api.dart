@@ -742,6 +742,33 @@ class WoApi {
     return RecipeShare.fromJson(data as Map<String, dynamic>);
   }
 
+  // ── 菜谱分享点餐记录 ────────────────────────────────────────
+  Future<List<RecipeOrder>> recipeOrders(
+    String familyId, {
+    int limit = 50,
+  }) async {
+    final data = await _client.get(
+      '/families/$familyId/plugins/recipe/orders',
+      query: {'limit': limit},
+    ) as List;
+    return data
+        .map((e) => RecipeOrder.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<RecipeOrder> recipeOrder(String familyId, String orderId) async {
+    final data = await _client
+        .get('/families/$familyId/plugins/recipe/orders/$orderId');
+    return RecipeOrder.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteRecipeOrder(String familyId, String orderId) =>
+      _client.delete('/families/$familyId/plugins/recipe/orders/$orderId');
+
+  /// 点餐菜品对应菜谱封面的完整地址（含 host）。无封面或菜谱已删返回 null。
+  String? recipeOrderItemCoverUrl(RecipeOrderItem item) =>
+      item.hasCover ? '${_client.baseUrl}${item.coverUrl}' : null;
+
   // ── 家务插件 ────────────────────────────────────────────────
   /// 拉取家务列表。[done] 为空取全部，false 取未完成，true 取已完成。
   Future<List<Chore>> chores(String familyId, {bool? done}) async {

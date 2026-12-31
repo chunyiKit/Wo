@@ -11,7 +11,7 @@ queried independently, so a relational split would add joins without benefit.
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import Column, DateTime, UniqueConstraint
+from sqlalchemy import Column, DateTime, Index, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
@@ -25,6 +25,10 @@ MAX_DIFFICULTY = 3
 # After that the list is fully family-managed (add/remove persist).
 DEFAULT_TAGS = ("早餐", "午餐", "晚餐", "汤羹", "烘焙", "小食")
 MAX_TAG_LEN = 16
+MAX_ORDER_ITEMS = 50
+MAX_ORDER_ITEM_QTY = 20
+MAX_ORDER_DINER_NAME_LEN = 32
+MAX_ORDER_NOTE_LEN = 200
 
 
 class Ingredient(SQLModel):
@@ -140,6 +144,107 @@ class RecipeShareRead(SQLModel):
     token: str | None = None
     share_url: str | None = None
     created_at: datetime | None = None
+
+
+class RecipeOrder(SQLModel, table=True):
+    """A dish order submitted from a family's shared H5 menu.
+
+    Deliberately stateless (no cooking/serving status machine): only records
+    the ordered dish snapshot, optional diner name / note, and submission time.
+    """
+
+    __tablename__ = "recipe_orders"
+    __table_args__ = (
+        Index("ix_recipe_orders_family_created", "family_id", "created_at"),
+    )
+
+    id: UUID = Field(default_factory=new_uuid7, primary_key=True)
+    family_id: UUID = Field(
+        foreign_key="families.id",
+        ondelete="CASCADE",
+        index=True,
+    )
+    share_id: UUID | None = Field(
+        default=None,
+        foreign_key="recipe_family_shares.id",
+        ondelete="SET NULL",
+        nullable=True,
+    )
+    diner_name: str | None = Field(default=None, max_length=MAX_ORDER_DINER_NAME_LEN)
+    note: str | None = Field(default=None, max_length=MAX_ORDER_NOTE_LEN)
+    items: list[dict] = Field(
+        default_factory=list,
+        sa_column=Column(JSONB, nullable=False, server_default="[]"),
+    )
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class RecipeOrderItemInput(SQLModel):
+    """One dish entry submitted from the public H5 menu."""
+
+    recipe_id: UUID
+    quantity: int = Field(default=1, ge=1, le=MAX_ORDER_ITEM_QTY)
+
+
+class RecipeOrderPublicCreate(SQLModel):
+    """POST body for submitting an order on the shared H5 menu."""
+
+    items: list[RecipeOrderItemInput] = Field(
+        min_length=1,
+        max_length=MAX_ORDER_ITEMS,
+    )
+    diner_name: str | None = Field(default=None, max_length=MAX_ORDER_DINER_NAME_LEN)
+    note: str | None = Field(default=None, max_length=MAX_ORDER_NOTE_LEN)
+
+
+class RecipeOrderItemRead(SQLModel):
+    """One ordered dish as viewed in the family App."""
+
+    recipe_id: UUID
+    name: str
+    emoji: str = "🍳"
+    category: str = ""
+    quantity: int = 1
+    cover_url: str | None = None
+    recipe_exists: bool = False
+
+
+class RecipeOrderRead(SQLModel):
+    """Order record returned to authenticated family members in the App."""
+
+    id: UUID
+    family_id: UUID
+    diner_name: str | None = None
+    note: str | None = None
+    items: list[RecipeOrderItemRead] = Field(default_factory=list)
+    dish_count: int
+    total_quantity: int
+    created_at: datetime
+
+
+class RecipeOrderPublicItemRead(SQLModel):
+    """Sanitized dish item echoed back on the H5 submission receipt."""
+
+    name: str
+    emoji: str = "🍳"
+    category: str = ""
+    quantity: int = 1
+
+
+class RecipeOrderPublicReceipt(SQLModel):
+    """Privacy-safe receipt returned to the H5 guest after submitting an order."""
+
+    id: UUID
+    diner_name: str | None = None
+    note: str | None = None
+    items: list[RecipeOrderPublicItemRead] = Field(default_factory=list)
+    dish_count: int
+    total_quantity: int
+    created_at: datetime
+    ordered_at_label: str
 
 
 class RecipeTagCreate(SQLModel):

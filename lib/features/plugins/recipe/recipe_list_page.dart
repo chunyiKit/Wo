@@ -8,6 +8,7 @@ import '../../../widgets/async_view.dart';
 import '../../../widgets/wo_card.dart';
 import 'recipe_edit_page.dart';
 import 'recipe_detail_page.dart';
+import 'recipe_order_list_page.dart';
 import 'recipe_share_sheet.dart';
 import 'recipe_style.dart';
 
@@ -83,6 +84,14 @@ class _RecipeListPageState extends State<RecipeListPage> {
     if (changed == true) await _refreshSilently();
   }
 
+  Future<void> _openOrders() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => RecipeOrderListPage(recipeCount: _items?.length ?? 0),
+      ),
+    );
+  }
+
   Future<void> _openShare() async {
     await showRecipeShareSheet(
       context,
@@ -114,6 +123,11 @@ class _RecipeListPageState extends State<RecipeListPage> {
       appBar: WoAppBar(
         title: const Text('菜谱'),
         actions: [
+          WoIconButton(
+            tooltip: '点餐记录',
+            icon: const Icon(Icons.receipt_long_outlined),
+            onPressed: _openOrders,
+          ),
           WoIconButton(
             tooltip: '分享全部菜谱',
             icon: const Icon(Icons.share_outlined),
