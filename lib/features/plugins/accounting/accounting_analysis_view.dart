@@ -161,7 +161,7 @@ class _AccountingAnalysisViewState extends State<AccountingAnalysisView> {
               for (var index = 0; index < breakdown.length; index++) ...[
                 _CategoryLegendRow(
                   item: breakdown[index],
-                  color: _categoryColor(breakdown[index].category.code),
+                  color: accountingCategoryColor(breakdown[index].category.code),
                 ),
                 if (index != breakdown.length - 1)
                   const SizedBox(height: WoTokens.space3),
@@ -316,7 +316,7 @@ class _ExpensePiePainter extends CustomPainter {
         sweep,
         false,
         Paint()
-          ..color = _categoryColor(item.category.code)
+          ..color = accountingCategoryColor(item.category.code)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 34
           ..strokeCap = StrokeCap.butt,
@@ -329,7 +329,7 @@ class _ExpensePiePainter extends CustomPainter {
   bool shouldRepaint(covariant _ExpensePiePainter oldDelegate) => true;
 }
 
-Color _categoryColor(String code) => switch (code) {
+Color accountingCategoryColor(String code) => switch (code) {
       'dining' => const Color(0xFFE8895A),
       'snack' => const Color(0xFFF0B35C),
       'shopping' => const Color(0xFFB989B5),

@@ -12,6 +12,7 @@ import '../../../widgets/async_view.dart';
 import '../../../widgets/member_avatar.dart';
 import '../../../widgets/wo_card.dart';
 import 'accounting_analysis_view.dart';
+import 'accounting_annual_view.dart';
 import 'accounting_entry_sheet.dart';
 import 'expense_categories.dart';
 
@@ -21,7 +22,7 @@ typedef _AccountingData = ({
   List<ExpenseCategory> categories
 });
 
-enum _AccountingView { details, analysis }
+enum _AccountingView { details, analysis, annual }
 
 /// 记账主页：本月支出 / 预算概览 + 支出时间线（倒序）。
 class AccountingPage extends StatefulWidget {
@@ -39,15 +40,23 @@ class _AccountingPageState extends State<AccountingPage> {
 
   bool _loaded = false;
 
-  // 当前查看的月份，默认进入时为本月。
+  // 当前查看的月份，默认进入时为本月；年度视角独立维护当前查看年份。
   late ({int year, int month}) _selected;
+  late int _selectedYear;
   _AccountingView _view = _AccountingView.details;
+
+  // 年度总结按需拉取（切到「年度」时首次加载），之后切年或增删改静默就地刷新。
+  Future<AccountingAnnualSummary>? _annualFuture;
+  AccountingAnnualSummary? _annualData;
+  bool _annualRequested = false;
+  int _annualReqSeq = 0;
 
   @override
   void initState() {
     super.initState();
     final now = DateTime.now();
     _selected = (year: now.year, month: now.month);
+    _selectedYear = now.year;
   }
 
   bool get _isCurrentMonth {
@@ -114,12 +123,91 @@ class _AccountingPageState extends State<AccountingPage> {
     _refreshSilently();
   }
 
+  Future<AccountingAnnualSummary> _fetchAnnual(int year) {
+    final session = WoScope.of(context);
+    final familyId = session.currentFamilyId;
+    if (familyId == null) {
+      return Future.value(AccountingAnnualSummary(year: year));
+    }
+    return session.api.accountingAnnualSummary(familyId, year: year);
+  }
+
+  Future<AccountingAnnualSummary> _startAnnualLoad() {
+    final seq = ++_annualReqSeq;
+    final year = _selectedYear;
+    return _fetchAnnual(year)
+      ..then((summary) {
+        if (mounted && seq == _annualReqSeq) {
+          setState(() => _annualData = summary);
+        }
+      });
+  }
+
+  Future<void> _retryAnnual() {
+    final f = _startAnnualLoad();
+    setState(() {
+      _annualData = null;
+      _annualRequested = true;
+      _annualFuture = f;
+    });
+    return f;
+  }
+
+  Future<void> _refreshAnnualSilently() async {
+    final seq = ++_annualReqSeq;
+    final year = _selectedYear;
+    try {
+      final summary = await _fetchAnnual(year);
+      if (mounted && seq == _annualReqSeq) {
+        setState(() => _annualData = summary);
+      }
+    } catch (_) {
+      // 拉取失败保留旧数据，不闪屏。
+    }
+  }
+
+  void _switchView(_AccountingView next) {
+    if (next == _view) return;
+    setState(() => _view = next);
+    if (next == _AccountingView.annual) {
+      if (!_annualRequested) {
+        _annualRequested = true;
+        _annualFuture = _startAnnualLoad();
+      } else {
+        _refreshAnnualSilently();
+      }
+    }
+  }
+
+  void _selectYear(int year) {
+    if (year == _selectedYear) return;
+    setState(() => _selectedYear = year);
+    if (!_annualRequested) {
+      _annualRequested = true;
+      _annualFuture = _startAnnualLoad();
+    } else {
+      _refreshAnnualSilently();
+    }
+  }
+
+  void _jumpToMonth(int year, int month) {
+    final target = (year: year, month: month);
+    setState(() {
+      _selected = target;
+      _view = _AccountingView.details;
+    });
+    _refreshSilently();
+  }
+
   Future<void> _refreshSilently() async {
     try {
       final data = await _fetch();
       if (mounted) setState(() => _data = data);
     } catch (_) {
       // 拉取失败就继续显示旧数据,不打断操作。
+    }
+    if (_annualRequested && mounted) {
+      await _refreshAnnualSilently();
     }
     if (mounted) await WoScope.of(context).refresh();
   }
@@ -371,11 +459,18 @@ class _AccountingPageState extends State<AccountingPage> {
         100,
       ),
       children: [
-        _MonthSelector(selected: _selected, onSelect: _selectMonth),
+        if (_view == _AccountingView.annual)
+          _YearSelector(
+            selectedYear: _selectedYear,
+            availableYears: _annualData?.availableYears ?? const [],
+            onSelect: _selectYear,
+          )
+        else
+          _MonthSelector(selected: _selected, onSelect: _selectMonth),
         const SizedBox(height: WoTokens.space3),
         _AccountingViewSwitcher(
           selected: _view,
-          onChanged: (value) => setState(() => _view = value),
+          onChanged: _switchView,
         ),
         const SizedBox(height: WoTokens.space4),
         if (_view == _AccountingView.details) ...[
@@ -398,7 +493,7 @@ class _AccountingPageState extends State<AccountingPage> {
               if (index != data.expenses.length - 1)
                 const SizedBox(height: WoTokens.space3),
             ],
-        ] else
+        ] else if (_view == _AccountingView.analysis)
           AccountingAnalysisView(
             expenses: data.expenses,
             categories: data.categories,
@@ -406,6 +501,28 @@ class _AccountingPageState extends State<AccountingPage> {
               expense: expense,
               categories: data.categories,
               onLongPress: () => _onLongPress(expense),
+            ),
+          )
+        else if (_annualData != null)
+          AccountingAnnualView(
+            summary: _annualData!,
+            categories: data.categories,
+            onEditBudget: () => _editBudget(
+              _annualData!.monthlyBudget ?? data.summary.budget,
+            ),
+            onSelectMonth: _jumpToMonth,
+          )
+        else
+          AsyncView<AccountingAnnualSummary>(
+            future: _annualFuture ?? (_annualFuture = _startAnnualLoad()),
+            onRetry: _retryAnnual,
+            builder: (ctx, annual) => AccountingAnnualView(
+              summary: annual,
+              categories: data.categories,
+              onEditBudget: () => _editBudget(
+                annual.monthlyBudget ?? data.summary.budget,
+              ),
+              onSelectMonth: _jumpToMonth,
             ),
           ),
       ],
@@ -436,6 +553,11 @@ class _AccountingViewSwitcher extends StatelessWidget {
           value: _AccountingView.analysis,
           icon: Icon(Icons.pie_chart_outline, size: 18),
           label: Text('分析'),
+        ),
+        ButtonSegment(
+          value: _AccountingView.annual,
+          icon: Icon(Icons.bar_chart_outlined, size: 18),
+          label: Text('年度'),
         ),
       ],
       selected: {selected},
@@ -775,14 +897,22 @@ class _MonthSelector extends StatelessWidget {
 
   List<({int year, int month})> _months() {
     final now = DateTime.now();
-    // 本月在最前，向前回溯。
-    return [
+    // 本月在最前，向前回溯最近 12 个月；若从年度页跳转到更早月份，也并入下拉列表。
+    final list = <({int year, int month})>[
       for (var i = 0; i < _monthsBack; i++)
         (
           year: DateTime(now.year, now.month - i, 1).year,
           month: DateTime(now.year, now.month - i, 1).month,
         ),
     ];
+    if (!list.contains(selected)) {
+      list.add(selected);
+      list.sort((a, b) {
+        final y = b.year.compareTo(a.year);
+        return y != 0 ? y : b.month.compareTo(a.month);
+      });
+    }
+    return list;
   }
 
   String _label(({int year, int month}) m) => '${m.year}年${m.month}月';
@@ -820,6 +950,89 @@ class _MonthSelector extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 年份筛选器：支持下拉选择有记录年份，也支持左右箭头快速切换上一年 / 下一年。
+class _YearSelector extends StatelessWidget {
+  const _YearSelector({
+    required this.selectedYear,
+    required this.availableYears,
+    required this.onSelect,
+  });
+
+  final int selectedYear;
+  final List<int> availableYears;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final wo = context.wo;
+    final t = Theme.of(context).textTheme;
+    final nowYear = DateTime.now().year;
+    final years = <int>{...availableYears, nowYear, selectedYear}.toList()
+      ..sort((a, b) => b.compareTo(a));
+    final maxYear = years.first;
+    final canPrev = selectedYear > 1970;
+    final canNext = selectedYear < maxYear;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: wo.bgElev,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: wo.hairline),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              WoIconButton(
+                key: const ValueKey('annual-year-prev'),
+                tooltip: '上一年',
+                visualDensity: VisualDensity.compact,
+                iconSize: 20,
+                color: wo.fgMid,
+                disabledColor: wo.fgDim.withValues(alpha: 0.4),
+                onPressed: canPrev ? () => onSelect(selectedYear - 1) : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              DropdownButtonHideUnderline(
+                child: WoDropdownButton<int>(
+                  key: const ValueKey('annual-year-dropdown'),
+                  value: selectedYear,
+                  isDense: true,
+                  borderRadius: BorderRadius.circular(12),
+                  icon: Icon(Icons.keyboard_arrow_down, color: wo.fgMid),
+                  style: t.titleSmall?.copyWith(
+                    color: wo.fg,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  items: [
+                    for (final y in years)
+                      DropdownMenuItem(value: y, child: Text('$y年')),
+                  ],
+                  onChanged: (y) {
+                    if (y != null) onSelect(y);
+                  },
+                ),
+              ),
+              WoIconButton(
+                key: const ValueKey('annual-year-next'),
+                tooltip: '下一年',
+                visualDensity: VisualDensity.compact,
+                iconSize: 20,
+                color: wo.fgMid,
+                disabledColor: wo.fgDim.withValues(alpha: 0.4),
+                onPressed: canNext ? () => onSelect(selectedYear + 1) : null,
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

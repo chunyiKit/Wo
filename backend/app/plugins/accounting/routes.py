@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, Query, UploadFile
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
@@ -25,6 +25,7 @@ from app.plugins.accounting.categories import (
     validate_category,
 )
 from app.plugins.accounting.models import (
+    AnnualSummaryRead,
     Budget,
     BudgetRead,
     BudgetUpdate,
@@ -39,11 +40,13 @@ from app.plugins.accounting.models import (
 )
 from app.plugins.accounting.receipt import ReceiptScanResult, scan_receipt
 from app.plugins.accounting.service import (
+    annual_summary,
     build_read,
     get_budget,
     month_bounds,
     month_excluded_total,
     month_total,
+    year_bounds,
 )
 from app.services.ai import AiError, AiNotConfiguredError
 from app.services.membership import member_info_map as member_map
@@ -90,13 +93,19 @@ async def list_transactions(
     family_id: UUID,
     session: SessionDep,
     current_user: CurrentUserDep,
-    year: int | None = None,
-    month: int | None = None,
+    year: int | None = Query(default=None, ge=1970, le=2100),
+    month: int | None = Query(default=None, ge=1, le=12),
 ) -> ApiResponse[list[TransactionRead]]:
     await require_membership(session, current_user.id, family_id)
     stmt = select(Transaction).where(Transaction.family_id == family_id)
     if year is not None and month is not None:
         start, end = month_bounds(year, month)
+        stmt = stmt.where(
+            Transaction.created_at >= start,
+            Transaction.created_at < end,
+        )
+    elif year is not None:
+        start, end = year_bounds(year)
         stmt = stmt.where(
             Transaction.created_at >= start,
             Transaction.created_at < end,
@@ -216,8 +225,8 @@ async def read_summary(
     family_id: UUID,
     session: SessionDep,
     current_user: CurrentUserDep,
-    year: int | None = None,
-    month: int | None = None,
+    year: int | None = Query(default=None, ge=1970, le=2100),
+    month: int | None = Query(default=None, ge=1, le=12),
 ) -> ApiResponse[SummaryRead]:
     await require_membership(session, current_user.id, family_id)
     total = await month_total(session, family_id, year=year, month=month)
@@ -235,6 +244,17 @@ async def read_summary(
             excluded_total=excluded,
         )
     )
+
+
+@router.get("/annual-summary", response_model=ApiResponse[AnnualSummaryRead])
+async def read_annual_summary(
+    family_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserDep,
+    year: int | None = Query(default=None, ge=1970, le=2100),
+) -> ApiResponse[AnnualSummaryRead]:
+    await require_membership(session, current_user.id, family_id)
+    return ok(await annual_summary(session, family_id, year=year))
 
 
 @router.post("/receipt-scan", response_model=ApiResponse[ReceiptScanResult])

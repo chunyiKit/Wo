@@ -638,6 +638,126 @@ class AccountingSummary {
       );
 }
 
+/// 年度总结中的单月支出汇总（1~12 月）。
+class AccountingMonthTotal {
+  const AccountingMonthTotal({
+    required this.month,
+    this.total = 0,
+    this.budgetedTotal = 0,
+    this.excludedTotal = 0,
+    this.remaining,
+    this.count = 0,
+  });
+
+  final int month;
+  final double total;
+  final double budgetedTotal;
+  final double excludedTotal;
+  final double? remaining;
+  final int count;
+
+  factory AccountingMonthTotal.fromJson(Map<String, dynamic> j) =>
+      AccountingMonthTotal(
+        month: (j['month'] as num?)?.toInt() ?? 1,
+        total: _parseNum(j['total']),
+        budgetedTotal: _parseNum(j['budgeted_total']),
+        excludedTotal: _parseNum(j['excluded_total']),
+        remaining: _parseNumOrNull(j['remaining']),
+        count: (j['count'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// 年度总结中的单分类汇总。
+class AccountingCategoryTotal {
+  const AccountingCategoryTotal({
+    required this.category,
+    this.total = 0,
+    this.budgetedTotal = 0,
+    this.excludedTotal = 0,
+    this.count = 0,
+  });
+
+  final String category;
+  final double total;
+  final double budgetedTotal;
+  final double excludedTotal;
+  final int count;
+
+  factory AccountingCategoryTotal.fromJson(Map<String, dynamic> j) =>
+      AccountingCategoryTotal(
+        category: j['category'] as String? ?? '',
+        total: _parseNum(j['total']),
+        budgetedTotal: _parseNum(j['budgeted_total']),
+        excludedTotal: _parseNum(j['excluded_total']),
+        count: (j['count'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// 以自然年为单位的家庭花费与预算总结。
+class AccountingAnnualSummary {
+  const AccountingAnnualSummary({
+    required this.year,
+    this.yearTotal = 0,
+    this.budgetedTotal = 0,
+    this.excludedTotal = 0,
+    this.monthlyBudget,
+    this.annualBudget,
+    this.remaining,
+    this.transactionCount = 0,
+    this.activeMonths = 0,
+    this.monthlyAverage = 0,
+    this.overBudgetMonths = 0,
+    this.withinBudgetMonths = 0,
+    this.months = const [],
+    this.categories = const [],
+    this.availableYears = const [],
+  });
+
+  final int year;
+  final double yearTotal;
+  final double budgetedTotal;
+  final double excludedTotal;
+  final double? monthlyBudget;
+  final double? annualBudget;
+  final double? remaining;
+  final int transactionCount;
+  final int activeMonths;
+  final double monthlyAverage;
+  final int overBudgetMonths;
+  final int withinBudgetMonths;
+  final List<AccountingMonthTotal> months;
+  final List<AccountingCategoryTotal> categories;
+  final List<int> availableYears;
+
+  factory AccountingAnnualSummary.fromJson(Map<String, dynamic> j) =>
+      AccountingAnnualSummary(
+        year: (j['year'] as num?)?.toInt() ?? DateTime.now().year,
+        yearTotal: _parseNum(j['year_total']),
+        budgetedTotal: _parseNum(j['budgeted_total']),
+        excludedTotal: _parseNum(j['excluded_total']),
+        monthlyBudget: _parseNumOrNull(j['monthly_budget']),
+        annualBudget: _parseNumOrNull(j['annual_budget']),
+        remaining: _parseNumOrNull(j['remaining']),
+        transactionCount: (j['transaction_count'] as num?)?.toInt() ?? 0,
+        activeMonths: (j['active_months'] as num?)?.toInt() ?? 0,
+        monthlyAverage: _parseNum(j['monthly_average']),
+        overBudgetMonths: (j['over_budget_months'] as num?)?.toInt() ?? 0,
+        withinBudgetMonths: (j['within_budget_months'] as num?)?.toInt() ?? 0,
+        months: ((j['months'] as List?) ?? const [])
+            .map((e) => AccountingMonthTotal.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        categories: ((j['categories'] as List?) ?? const [])
+            .map(
+              (e) =>
+                  AccountingCategoryTotal.fromJson(e as Map<String, dynamic>),
+            )
+            .toList(),
+        availableYears: ((j['available_years'] as List?) ?? const [])
+            .map((e) => (e as num).toInt())
+            .toList(),
+      );
+}
+
 /// 拍小票识别出的一笔「草稿」支出。后端不落库、不存图，仅用于预填「记一笔」
 /// 表单，由用户确认后再正式记账。[amount] 为空表示没认出金额（让用户手填）。
 class ReceiptDraft {

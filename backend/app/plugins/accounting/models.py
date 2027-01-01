@@ -155,3 +155,44 @@ class SummaryRead(SQLModel):
     # remaining 只扣 budgeted_total。
     budgeted_total: Decimal = Decimal(0)
     excluded_total: Decimal = Decimal(0)
+
+
+class MonthlySummaryItem(SQLModel):
+    """年度总结中的单月汇总项（1~12 月）。"""
+
+    month: int
+    total: Decimal = Decimal(0)
+    budgeted_total: Decimal = Decimal(0)
+    excluded_total: Decimal = Decimal(0)
+    remaining: Decimal | None = None
+    count: int = 0
+
+
+class CategorySummaryItem(SQLModel):
+    """年度总结中的分类汇总项。"""
+
+    category: str
+    total: Decimal = Decimal(0)
+    budgeted_total: Decimal = Decimal(0)
+    excluded_total: Decimal = Decimal(0)
+    count: int = 0
+
+
+class AnnualSummaryRead(SQLModel):
+    """以自然年为单位的家庭花费与预算总结。"""
+
+    year: int
+    year_total: Decimal = Decimal(0)
+    budgeted_total: Decimal = Decimal(0)
+    excluded_total: Decimal = Decimal(0)
+    monthly_budget: Decimal | None = None
+    annual_budget: Decimal | None = None
+    remaining: Decimal | None = None
+    transaction_count: int = 0
+    active_months: int = 0
+    monthly_average: Decimal = Decimal(0)
+    over_budget_months: int = 0
+    within_budget_months: int = 0
+    months: list[MonthlySummaryItem] = Field(default_factory=list)
+    categories: list[CategorySummaryItem] = Field(default_factory=list)
+    available_years: list[int] = Field(default_factory=list)

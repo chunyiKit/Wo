@@ -1084,6 +1084,16 @@ class WoApi {
     return AccountingSummary.fromJson(data as Map<String, dynamic>);
   }
 
+  Future<AccountingAnnualSummary> accountingAnnualSummary(
+    String familyId, {
+    int? year,
+  }) async {
+    final q = year != null ? '?year=$year' : '';
+    final data = await _client
+        .get('/families/$familyId/plugins/accounting/annual-summary$q');
+    return AccountingAnnualSummary.fromJson(data as Map<String, dynamic>);
+  }
+
   Future<double?> getBudget(String familyId) async {
     final data =
         await _client.get('/families/$familyId/plugins/accounting/budget')
